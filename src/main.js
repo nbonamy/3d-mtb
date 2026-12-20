@@ -1,0 +1,250 @@
+import { createEngine } from '@nbonamy/3d'
+import { sky, sunlight } from './light.js'
+import { buildWorld } from './world.js'
+import { mount } from './bike.js'
+import { rider, step, dt } from './ride.js'
+import { distance, finish, base } from './course.js'
+import { mix, mute, tone, unlock } from './audio.js'
+
+const $ = (selector) => document.querySelector(selector)
+const body = document.body
+const touch = matchMedia('(pointer:coarse)').matches
+const keys = new Set()
+const pointers = new Map()
+let b = rider(),
+  state = 'loading',
+  silent = false,
+  previous = 0,
+  carry = 0,
+  splitUntil = 0
+let best = []
+try {
+  const saved = JSON.parse(localStorage.getItem('rift.1'))
+  if (Array.isArray(saved) && saved.length === 4 && saved.every(Number.isFinite)) best = saved
+} catch {}
+const format = (t) => {
+  const hundredths = Math.round(t * 100)
+  return Math.floor(hundredths / 6000) + ':' + ((hundredths % 6000) / 100).toFixed(2).padStart(5, '0')
+}
+const bestText = () => (best.length ? 'Best  ' + format(best.at(-1)) : '')
+$('#distance').textContent = (distance / 1000).toFixed(2) + ' km  ·  ↓ ' + Math.round(-base(finish)) + ' m'
+$('#record').textContent = bestText()
+
+function mode(next) {
+  state = body.dataset.state = next
+  keys.clear()
+  pointers.clear()
+  for (const button of document.querySelectorAll('.held')) button.classList.remove('held')
+  mix(b, false, false)
+  previous = 0
+}
+
+function begin(restart = false) {
+  if (state === 'loading') return
+  unlock()
+  mute(silent)
+  if (state !== 'pause' || restart) {
+    b = rider()
+    carry = splitUntil = 0
+    $('#split').textContent = ''
+    $('#results').replaceChildren()
+    $('#record').textContent = bestText()
+    $('#best').textContent = bestText()
+    scene.reset()
+    tone(740)
+    tone(1100, 0.065, 0.24, 0.1)
+  }
+  mode('ride')
+}
+
+function pause() {
+  if (state === 'pause') begin()
+  else if (state === 'ride') {
+    mode('pause')
+    $('h1').textContent = 'PAUSED'
+    $('#start span').textContent = 'Resume'
+  }
+}
+
+function finishRun() {
+  mode('finish')
+  const record = !best.length || b.time < best.at(-1)
+  if (record) {
+    best = b.times.slice()
+    try {
+      localStorage.setItem('rift.1', JSON.stringify(best))
+    } catch {}
+  }
+  $('h1').textContent = format(b.time)
+  $('#start span').textContent = 'Ride again'
+  $('#record').textContent = record ? 'Personal best' : bestText()
+  $('#results').innerHTML = b.times
+    .slice(0, 3)
+    .map((t, i) => '<span><small>Split 0' + (i + 1) + '</small>' + format(t) + '</span>')
+    .join('')
+  ;[523, 659, 784, 1046].forEach((hz, i) => tone(hz, 0.102, 0.41, i * 0.105))
+}
+
+$('#start').onclick = () => begin()
+$('#pause').onclick = pause
+$('#restart').onclick = () => begin(true)
+$('#sound').onclick = () => {
+  silent = body.classList.toggle('silent')
+  $('#sound').setAttribute('aria-label', silent ? 'Unmute (M)' : 'Mute (M)')
+  mute(silent)
+}
+addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('button')) return
+  if (e.metaKey || e.ctrlKey || e.altKey) return
+  const k = e.code
+  if (k.startsWith('Arrow') || k === 'Space') e.preventDefault()
+  if (e.repeat) return
+  if (k === 'KeyR') begin(true)
+  else if (k === 'Escape' || k === 'KeyP') pause()
+  else if (k === 'KeyM') $('#sound').click()
+  else if ((k === 'Space' || k === 'Enter' || k === 'ArrowUp' || k === 'KeyW') && state !== 'ride') {
+    e.preventDefault()
+    begin()
+  }
+  keys.add(k)
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => {
+  if (state === 'ride') pause()
+})
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && state === 'ride') pause()
+})
+
+function pointer(e) {
+  const button = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]')
+  pointers.get(e.pointerId)?.classList.remove('held')
+  if (button) {
+    pointers.set(e.pointerId, button)
+    button.classList.add('held')
+  } else pointers.delete(e.pointerId)
+}
+for (const button of document.querySelectorAll('[data-key]')) {
+  button.onpointerdown = (e) => {
+    button.setPointerCapture(e.pointerId)
+    pointer(e)
+  }
+  button.onpointermove = (e) => {
+    if (button.hasPointerCapture(e.pointerId)) pointer(e)
+  }
+  button.onlostpointercapture = (e) => {
+    pointers.get(e.pointerId)?.classList.remove('held')
+    pointers.delete(e.pointerId)
+  }
+}
+function controls() {
+  const pressed = (name, alt) => {
+    if (keys.has(name) || keys.has(alt)) return true
+    for (const button of pointers.values()) if (button.dataset.key === name) return true
+    return false
+  }
+  return {
+    turn: Number(pressed('ArrowRight', 'KeyD')) - Number(pressed('ArrowLeft', 'KeyA')),
+    brake: pressed('ArrowDown', 'KeyS') || keys.has('Space'),
+    pedal: pressed('ArrowUp', 'KeyW'),
+  }
+}
+
+async function boot() {
+  await document.fonts.load('italic 800 106px Ridge')
+  const engine = createEngine(document.querySelector('canvas'), { mode: touch ? 'basic' : 'auto' })
+  const { cast, shader, cutout } = await sunlight()
+  scene = await engine.load({
+    build: () => buildWorld(cast),
+    lighting: { sun: [0.55, 0.55, -1], shadowRadius: 32, exposure: 1.04 },
+    aperture: 0,
+    textures: { sky: 'valley.webp', cutout },
+    sky,
+    rendering: {
+      basicSky: true,
+      materials: { shader, types: { cutout: 10 } },
+      sections: { nonCasters: [18] },
+      shadow: { size: 2048, distance: 76, near: 0.1, far: 155 },
+      motionBlur: 0.27,
+      temporal: false,
+      volumetrics: false,
+      occlusion: { strength: 0.86 },
+      reflections: false,
+      camera: { near: 0.05, far: 113 },
+    },
+  })
+  mode('gate')
+  resize()
+  addEventListener('resize', resize)
+  requestAnimationFrame(loop)
+}
+let scene
+const budget = touch ? 780000 : 2150000
+let quality = 1,
+  frames = 0,
+  elapsed = 0
+function resize() {
+  const ratio = Math.min(devicePixelRatio, Math.sqrt(budget / (innerWidth * innerHeight))) * quality
+  scene.resize(innerWidth, innerHeight, ratio)
+  scene.reset()
+  draw()
+}
+function draw() {
+  mount(scene, b, state === 'gate', b.time)
+  scene.setShadowCenter(scene.camera.position.x, b.y, -b.s - 12)
+  scene.render(b.time)
+}
+function update(seconds) {
+  const input = controls()
+  const split = b.times.length
+  carry += seconds
+  let impact = 0
+  while (carry >= dt && !b.done) {
+    step(b, input)
+    carry -= dt
+    impact = Math.max(impact, b.impact)
+  }
+  if (impact > 1.3) tone(106, Math.min(0.32, impact * 0.033), 0.18)
+  if (b.times.length > split && !b.done) {
+    tone(880)
+    const delta = b.times[split] - best[split]
+    $('#split').textContent =
+      'SPLIT 0' +
+      (split + 1) +
+      '　' +
+      (best.length ? (delta > 0 ? '+' : '') + delta.toFixed(2) : format(b.times[split]))
+    splitUntil = b.time + 2.25
+  }
+  if (b.time > splitUntil && splitUntil) {
+    $('#split').textContent = ''
+    splitUntil = 0
+  }
+  mix(b, true, input.brake)
+  $('#timer').textContent = format(b.time)
+  $('#kmh').textContent = Math.round(3.6 * b.speed)
+  $('#track').style.setProperty('--dist', (b.s / finish) * 100 + '%')
+  if (b.done) finishRun()
+}
+
+function loop(now) {
+  if (state === 'ride') {
+    const seconds = previous ? Math.max(0, (now - previous) / 1000) : 0
+    previous = now
+    elapsed += seconds
+    if (++frames === 72) {
+      if (elapsed > 72 / (touch ? 38 : 46) && quality > 0.7) {
+        quality *= 0.83
+        resize()
+      }
+      elapsed = frames = 0
+    }
+    update(Math.min(seconds, 0.25))
+    draw()
+  }
+  requestAnimationFrame(loop)
+}
+boot().catch((error) => {
+  console.error(error)
+  body.dataset.state = 'loading'
+  $('#load small').textContent = 'Could not load the course. Check WebGL 2 and reload.'
+})
