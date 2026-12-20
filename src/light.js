@@ -95,6 +95,11 @@ bool shadeSurface(float id,vec3 p,vec3 n,vec3 eye,vec3 tint,vec2 uv,out vec3 rgb
     vec3 grass=moss*moss*vec3(.7,1.,.69);
     a=mix(path,grass,smoothstep(-.4,.32,border));
     a*=1.-.28*smoothstep(.2,2.,border);
+    // The stone fades into turf across the rim of the ravine.
+    if(tint.r < .999){
+      vec3 rock=texture(uStone,vec2(p.x,p.y+p.z)*.46).rgb;
+      a=mix(a,rock*rock*vec3(.69,.62,.56),1.-smoothstep(.0,.97,tint.r+mottling));
+    }
     // Rider contact and wheel shadow under the bars.
     vec2 nearBike=(q-cameraPosition.xz)*vec2(1.7,.76);
     a*=.52+.48*smoothstep(.25,1.35,length(nearBike));
@@ -113,17 +118,25 @@ bool shadeSurface(float id,vec3 p,vec3 n,vec3 eye,vec3 tint,vec2 uv,out vec3 rgb
       texture(uStone,p.xy*.58).rgb*w.z+texture(uStone,p.yz*.58).rgb*w.x;
     a*=rock*rock*3.1;
     facing=max(.0,dot(sun,bump(n,rock.r*.018)));
-  }else if(id==15.){
-    if(abs(p.x)>2.)a=texture(uGrass,p.xz*.32).rgb;
-    vec2 q=vec2(p.x,p.z);
+  }else if(id==15. || id==19.){
+    vec2 q=id==19.?uv:p.xz;
     float joint=smoothstep(.015,.05,abs(fract(q.y*4.)-.5));
-    if(abs(p.x)>2.)a*=a;
+    if(id==15. && abs(p.x)>2.){
+      a=texture(uGrass,p.xz*.32).rgb;
+      a*=a;
+    }
     else {
       float plank=floor(q.y*4.+.5);
       float v=fract(q.y*4.+.5);
       float grain=texture(uBark,vec2(q.y*2.+.042*sin(3.*q.x),q.x*.102)).r;
       float nail=length(vec2(fract(q.x+.5)-.5,(v-.5)*.25));
       a*=mix(vec3(.69,.78,.85),vec3(1.,.89,.71),hash(vec2(plank,1.)));
+      if(id==19.){
+        float arrow=-q.y-abs(q.x)*.71;
+        if(abs(q.x)>1.49)a=vec3(1.,.139,.004);
+        if(abs(q.x)<.83 && arrow>.65 && arrow<4. && mod(arrow-.65,1.42)<.29)
+          a=mix(a,vec3(1.,.94,.76),smoothstep(.15,.43,grain));
+      }
       a*=(.53+.93*grain)*(.16+.84*joint)*(.17+.83*smoothstep(.011,.016,nail));
       facing=max(.0,dot(bump(n,.003*grain+.003*joint),sun));
     }

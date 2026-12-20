@@ -1,6 +1,36 @@
 export const finish = 960
 export const splits = [240, 480, 720, finish]
-export const jumps = [85, 212, 339, 453, 540, 670, 780, 915]
+export const jumps = [85, 339, 459, 670, 778]
+export const gaps = [
+  { lip: 209, length: 8, rise: 1.6 },
+  { lip: 539, length: 11, rise: 1.8 },
+  { lip: 914, length: 17, rise: 2 },
+]
+export const deckLength = 8
+export const deckHalfWidth = 1.65
+export const deckHeight = (gap, s) => base(s) + gap.rise * (1 + (s - gap.lip) / deckLength) ** 2
+export const gapAt = (s) => gaps.find((g) => s >= g.lip - deckLength && s < g.lip + g.length)
+export const gardens = [
+  [128, -1],
+  [158, 1],
+  [306, 3.5],
+  [381, 1],
+  [403, -1],
+  [488, 1],
+  [623, -3.5],
+  [716, -1],
+  [756, 1],
+  [821, -1],
+  [861, 1],
+  [893, -0.46],
+]
+export function rubble(s, x) {
+  for (const [pos, side] of gardens) {
+    if (Math.abs(s - pos) < 4)
+      return smooth((4 - Math.abs(s - pos)) / 1.5) * smooth((1.68 - Math.abs(x - side)) / 0.94)
+  }
+  return 0
+}
 export const forks = [300, 628]
 export const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(x, hi))
 export function smooth(x) {
@@ -16,29 +46,37 @@ const bends = [
   [12, 0],
   [54, 13],
   [115, -9],
-  [146, 4],
+  [146, 7],
   [189, -12],
   [240, 9],
   [272, -3],
   [328, -3],
-  [365, 11],
-  [411, -12],
-  [442, 2],
-  [484, -10],
+  [363, 11],
+  [387, -4],
+  [410, 10],
+  [436, -6],
+  [473, 8],
+  [497, -6],
   [520, 11],
   [569, -8],
-  [598, 7],
+  [596, 7],
   [655, 7],
   [694, -7],
-  [736, 13],
-  [767, -4],
-  [799, 9],
-  [838, -12],
-  [866, 3],
+  [720, 10],
+  [742, -4],
+  [765, 9],
+  [801, -9],
+  [825, 6],
+  [846, -7],
+  [869, 7],
   [897, -10],
   [943, 0],
   [1020, 0],
 ]
+export const turns = bends
+  .slice(1, -2)
+  .map(([s]) => s)
+  .filter((s) => tangent(s - 6) * tangent(s + 6) < 0)
 export function center(s) {
   if (s < 12 || s >= 1020) return 0
   let i = 1
@@ -47,13 +85,29 @@ export function center(s) {
     [b, y] = bends[i]
   return x + (y - x) * 0.5 * (1 - Math.cos((Math.PI * (s - a)) / (b - a)))
 }
-export const tangent = (s) => (center(s + 1) - center(s - 1)) * 0.5
+export function tangent(s) {
+  return (center(s + 1) - center(s - 1)) * 0.5
+}
 export const bend = (s) => (tangent(s + 4) - tangent(s - 4)) / 8
 export const fork = (s) => 3.1 * smooth((24 - Math.min(...forks.map((pos) => Math.abs(pos - s)))) / 19)
+const section = (s, start, end) => smooth((s - start) / 9) * smooth((end - s) / 9)
 export const width = (s) =>
-  2.05 + 0.19 * Math.sin(0.071 * s) + 0.85 * smooth((s - 925) / 20) - (0.62 * fork(s)) / 3.1
+  2.05 +
+  0.19 * Math.sin(0.071 * s) +
+  0.85 * smooth((s - 925) / 20) -
+  (0.62 * fork(s)) / 3.1 -
+  0.72 * section(s, 365, 442) -
+  0.64 * section(s, 691, 767) -
+  0.7 * section(s, 799, 875)
 export const edge = (s, x) => Math.abs(Math.abs(x) - fork(s)) - width(s)
-export const base = (s) => -s * 0.201 + 1.6 * Math.sin(0.037 * s) + 0.5 * Math.sin(0.102 * s)
+export const base = (s) =>
+  -s * 0.201 +
+  1.6 * Math.sin(0.037 * s) +
+  0.5 * Math.sin(0.102 * s) -
+  4.5 * smooth((s - 112) / 24) -
+  6 * smooth((s - 355) / 28) -
+  5 * smooth((s - 686) / 24) -
+  6.5 * smooth((s - 790) / 29)
 export function ramp(s) {
   for (const pos of jumps) {
     const t = s - pos
@@ -61,7 +115,8 @@ export function ramp(s) {
   }
   return 0
 }
-export function ground(s, x) {
+// Render the valley floor independently of the elevated timber deck.
+export function terrain(s, x) {
   const d = edge(s, x),
     side = Math.abs(x)
   const bank = clamp(-bend(s) * x * 4, 0, 0.7) * Math.min(3, side) ** 1.55 * 0.33
@@ -72,12 +127,26 @@ export function ground(s, x) {
     0.24 * Math.sin(x * 2 - 0.55 * s) +
     Math.max(0, side - 4) * (0.16 + 0.27 * Math.sin(0.021 * s) + Math.sign(x) * 0.29 * Math.cos(0.035 * s))
   const bumps = 0.035 * Math.sin(s * 1.16 + 0.63 * x) + 0.016 * Math.sin(2.1 * s - 2 * x)
-  return (
+  const regular =
     base(s) +
     smooth((s - 4) / 8) * (bumps + bank * (1 - smooth((side - 4) / 4)) + shoulder * hills) +
     ramp(s) * (1 - smooth(d / 2)) +
+    rubble(s, x) * (0.155 + 0.066 * Math.sin(3 * s + 2 * x)) +
     smooth((fork(s) - side - 0.7) / 2) * 0.95
-  )
+  for (const g of gaps) {
+    const t = s - g.lip
+    if (t < -12 || t > g.length + 10) continue
+    const trench = smooth(t / 2) * smooth((g.length - t) / 2)
+    const landing = smooth((t - g.length + 2) / 2) * smooth((g.length + 10 - t) / 10)
+    const falloff = 1 - smooth((side - 3.5) / 9)
+    const flat = smooth((t + 12) / 4) * smooth((g.length + 10 - t) / 6)
+    return regular + falloff * ((base(s) - regular) * flat + landing * 0.85 - trench * 5.2)
+  }
+  return regular
+}
+export function ground(s, x) {
+  const g = gapAt(s)
+  return g && s <= g.lip && Math.abs(x) <= deckHalfWidth ? deckHeight(g, s) : terrain(s, x)
 }
 export let distance = 0
 for (let s = 0; s < finish; s++) distance += Math.hypot(1, center(s + 1) - center(s), base(s + 1) - base(s))

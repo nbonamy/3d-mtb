@@ -1,6 +1,6 @@
 import { createModelBuilder } from '@nbonamy/3d'
 import { Matrix4, Euler } from 'three'
-import { center, base, clamp, ground } from './course.js'
+import { center, base, clamp, ground, gapAt } from './course.js'
 
 const black = [0.009, 0.013, 0.018, 16],
   carbon = [0.026, 0.038, 0.047, 16],
@@ -262,9 +262,13 @@ export function mount(scene, b, idle, clock) {
   model.show(b.s)
   const { s, x, steer, compression, lean, heading } = b
   const slope = Math.atan((base(s + 5) - base(s - 1)) / 6)
-  const grade = Math.atan((ground(s + 1, x) - ground(s - 1, x)) * 0.5)
+  const grade =
+    gapAt(s) || gapAt(s - 1) || b.air > 0.05
+      ? Math.atan2(b.vy, Math.max(4, b.speed))
+      : Math.atan((ground(s + 1, x) - ground(s - 1, x)) * 0.5)
   const pitch =
     slope -
+    clamp((b.y - base(s) - 0.8) / 3) * 0.17 -
     (idle ? 0.076 : 0.155) +
     clamp((grade - slope) * 0.21, -0.07, 0.08) +
     clamp(b.vy * 0.005, -0.054, 0.031)

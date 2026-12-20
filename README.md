@@ -1,6 +1,8 @@
 # RIFT
 
-Ride Copper Ridge, a 1.06 km downhill time trial with 195 m of descent. Choose a line at the forks, brake before tight bends and use the banked outside edge to carry speed. The bike follows the trail when you release steering. Three splits compare your run to your best finish in this browser.
+Ride Copper Ridge, a 1.09 km downhill time trial with 217 m of descent. Brake before the switchbacks, steer around the rock gardens and pedal into the three wooden ramps. Keep right of the last rock garden to carry speed across the biggest gap. A missed jump costs you a remount while the clock keeps running.
+
+The bike follows the trail when you release steering. Three splits compare your run to your best finish in this browser.
 
 ## Play locally
 

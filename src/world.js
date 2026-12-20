@@ -5,7 +5,13 @@ import {
   edge,
   finish,
   fork,
-  ground,
+  terrain as trailFloor,
+  gaps,
+  deckHeight,
+  deckHalfWidth,
+  deckLength,
+  gardens,
+  turns,
   random,
   splits,
   tangent,
@@ -62,14 +68,16 @@ function strip(start, cast) {
   ]
   for (let s = start; s <= end; s += 0.5) {
     const row = position.length / 3
+    const ravine = gaps.some((g) => s > g.lip && s < g.lip + g.length)
     for (const x of xs) {
-      const cross = ground(s, x - 0.25) - ground(s, x + 0.25)
-      const grade = ground(s + 0.25, x) - ground(s - 0.25, x) + cross * tangent(s)
+      const cross = trailFloor(s, x - 0.25) - trailFloor(s, x + 0.25)
+      const grade = trailFloor(s + 0.25, x) - trailFloor(s - 0.25, x) + cross * tangent(s)
       const n = new Vector3(cross, 0.5, grade).normalize()
+      const stone = ravine && Math.abs(x) < 6
       vertex(
-        [center(s) + x, ground(s, x), -s],
+        [center(s) + x, trailFloor(s, x), -s],
         n.toArray(),
-        s < 6 ? [0.51, 0.34, 0.19] : white,
+        s < 6 ? [0.51, 0.34, 0.19] : stone ? dark : white,
         s < 6 ? 15 : 11,
         edge(s, x),
         Math.abs(x) - fork(s),
@@ -93,7 +101,7 @@ function strip(start, cast) {
       v = (s - t) * 2
     const height = (t, j) => {
       const row = (t - start) * 2
-      return row >= 0 && t <= end ? position[3 * (row * xs.length + j) + 1] : ground(t, xs[j])
+      return row >= 0 && t <= end ? position[3 * (row * xs.length + j) + 1] : trailFloor(t, xs[j])
     }
     const p = height(t, j),
       q = height(t + 0.5, j - 1)
@@ -185,7 +193,7 @@ function strip(start, cast) {
   const inRange = (s) => s >= start && s < end
   function sign(s, x, h, w, height, id, reverse = false) {
     const z = 0.075 - s,
-      y = ground(s, x) + h
+      y = trailFloor(s, x) + h
     x += center(s)
     const a = ((reverse ? -1 : 1) * w) / 2
     const crop = id < 2 ? 0 : id <= 4 ? 0.19 : 0.36
@@ -226,26 +234,103 @@ function strip(start, cast) {
         0.123,
       )
     }
+  for (const g of gaps) {
+    if (!inRange(g.lip)) continue
+    const w = deckHalfWidth
+    const timber = [0.49, 0.29, 0.135]
+    const point = (s, x, dy = 0) => [center(s) + x, deckHeight(g, s) + dy, -s]
+    for (let s = g.lip - deckLength; s < g.lip; s += 0.25) {
+      const t = s + 0.25
+      const n = new Vector3(0, 1, 4 * (deckHeight(g, t) - deckHeight(g, s))).normalize()
+      quad(
+        point(s, -w),
+        point(s, w),
+        point(t, w),
+        point(t, -w),
+        timber,
+        19,
+        -w,
+        s - g.lip,
+        2 * w,
+        0.25,
+        n.toArray(),
+      )
+      for (const side of sides) {
+        const x = side * w
+        quad(point(s, x), point(t, x), point(t, x, -0.16), point(s, x, -0.16), timber, 12, 0, 0, 0.25, 0.16, [
+          side,
+          0,
+          0,
+        ])
+        if ((g.lip - s) % 2 === 0.25) {
+          const y = trailFloor(s, x)
+          post(center(s) + x * 0.88, y - 0.15, -s, 0.12, deckHeight(g, s) - y + 0.15, 0.12, timber, 12, 6)
+        }
+      }
+    }
+    const l = g.lip
+    quad(
+      point(l, -w),
+      point(l, w),
+      point(l, w, -0.16),
+      point(l, -w, -0.16),
+      timber,
+      12,
+      0,
+      0,
+      2 * w,
+      0.16,
+      [0, 0, -1],
+    )
+    for (const side of sides) {
+      const start = l - deckLength - 1
+      const x = side * 2.15
+      post(center(start) + x, trailFloor(start, x) - 0.2, -start, 0.055, 1.52, 0.055, dark, 8)
+      sign(start, x, 0.65, 0.79, 0.66, 6)
+      for (const s of [l, l + g.length]) {
+        const x = side * (s === l ? w + 0.08 : 2.33)
+        const y = s === l ? deckHeight(g, s) : trailFloor(s, x)
+        const h = s === l ? 1.12 : 2.42
+        const foot = trailFloor(s, x) - 0.35
+        post(center(s) + x, foot, -s, 0.067, y + h - foot, 0.067, orange, 8)
+        for (let j = 0; j < 2; j++)
+          post(center(s) + x, y + h - 0.2 - j * 0.34, -s, 0.069, 0.16, 0.069, white, 8)
+      }
+    }
+    for (let j = 0; j < 48; j++) {
+      const s = l + 1.5 + r() * (g.length - 3)
+      const x = r() * 10 - 5
+      rock(center(s) + x, trailFloor(s, x) - 0.15, -s, 0.37 + r() * 0.94)
+    }
+  }
+  for (const [pos, side] of gardens) {
+    if (!inRange(pos)) continue
+    for (let j = 0; j < 44; j++) {
+      const s = pos + 6 * (r() - 0.5)
+      const x = side + 2 * (r() - 0.5)
+      rock(center(s) + x, trailFloor(s, x) - 0.055, -s, 0.12 + 0.36 * r())
+    }
+  }
   for (const s of jumps)
     if (inRange(s - 7)) {
       for (const side of sides) {
         const x = side * 2.52
-        post(center(s - 7) + x, ground(s - 7, x) - 0.2, 7 - s, 0.045, 1.3, 0.045, dark, 8)
+        post(center(s - 7) + x, trailFloor(s - 7, x) - 0.2, 7 - s, 0.045, 1.3, 0.045, dark, 8)
         sign(s - 7, x, 0.7, 0.56, 0.47, 6)
       }
     }
   for (const s of forks)
     if (inRange(s - 23)) {
-      post(center(s - 23) - 2.62, ground(s - 23, -2.62) - 0.2, 23 - s, 0.045, 1.3, 0.045, dark, 8)
+      post(center(s - 23) - 2.62, trailFloor(s - 23, -2.62) - 0.2, 23 - s, 0.045, 1.3, 0.045, dark, 8)
       sign(s - 23, -2.62, 0.65, 1.1, 0.55, 7)
     }
-  for (const s of [54, 115, 146, 189, 240, 365, 411, 442, 484, 520, 569, 694, 736, 767, 799, 838, 866, 897]) {
+  for (const s of turns) {
     const dir = Math.sign(tangent(s + 6))
     for (let k = 0; k < 3; k++) {
       const t = s - 6 + k * 2.5
       if (!inRange(t)) continue
-      const x = -dir * 2.85
-      post(center(t) + x, ground(t, x) - 0.2, -t, 0.045, 1.2, 0.045, dark, 8)
+      const x = -dir * (width(t) + 0.73)
+      post(center(t) + x, trailFloor(t, x) - 0.2, -t, 0.045, 1.2, 0.045, dark, 8)
       sign(t, x, 0.55, 0.72, 0.44, 5, dir < 0)
     }
   }
@@ -253,10 +338,10 @@ function strip(start, cast) {
   for (const side of sides) {
     // Course tape and flexible start flags.
     for (let s = start; s < end; s += 2)
-      if (s >= 0 && (s < 28 || (s >= 928 && s < 974))) {
+      if (s >= 0 && (s < 28 || (s >= 932 && s < 974))) {
         const tape = (t) => {
           const offset = side * (t <= 6 ? 1.58 : width(t) + 0.47)
-          return [center(t) + offset, ground(t, offset), -t]
+          return [center(t) + offset, trailFloor(t, offset), -t]
         }
         const [x, y, z] = tape(s),
           [a, b, d] = tape(s + 2)
@@ -288,7 +373,7 @@ function strip(start, cast) {
       if (inRange(s)) {
         const x = center(s) + side * (s < 5 ? 1.58 : s < 20 ? 3 : 3.72),
           z = -s,
-          y = ground(s, x - center(s))
+          y = trailFloor(s, x - center(s))
         const a = x + side * 0.66
         post(x, y - 0.4, z, 0.027, 4.1, 0.027, dark, 8)
         quad(
@@ -405,7 +490,7 @@ function strip(start, cast) {
       const s = start + r() * step
       if (s < 6) continue
       const offset = side * (width(s) + fork(s) - r() ** 3 * 1.84)
-      rock(center(s) + offset, ground(s, offset), -s, 0.014 + r() * 0.068)
+      rock(center(s) + offset, trailFloor(s, offset), -s, 0.014 + r() * 0.068)
     }
   }
   return {

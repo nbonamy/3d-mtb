@@ -77,9 +77,11 @@ async function run(touch) {
   await page.waitForFunction(() => document.querySelector('#timer').textContent.startsWith('0:00'))
   await page.evaluate(() => {
     window.samples = []
+    window.missed = false
     requestAnimationFrame(function tick(t) {
       if (document.body.dataset.state === 'ride') {
         samples.push(t)
+        if (document.querySelector('#split').textContent.includes('MISSED')) window.missed = true
         requestAnimationFrame(tick)
       }
     })
@@ -87,10 +89,15 @@ async function run(touch) {
   for (const [name, value] of [
     ['bend', 5],
     ['forest', 16],
+    ['ramp', 20.5],
+    ['gap', 22.2],
     ['choice', 27],
     ['woods', 43],
     ['descent', 68],
-    ['runout', 97],
+    ['rocks', 91.9],
+    ['launch', 94.4],
+    ['flight', 95.8],
+    ['runout', 97.4],
   ]) {
     await page.waitForFunction(
       (v) => parseFloat(document.querySelector('#track').style.getPropertyValue('--dist')) > v,
@@ -99,6 +106,11 @@ async function run(touch) {
         timeout: 90000,
       },
     )
+    if (name === 'rocks' && !touch) {
+      await page.keyboard.down('ArrowRight')
+      await page.waitForTimeout(300)
+      await page.keyboard.up('ArrowRight')
+    }
     await snap(name)
   }
   await page.waitForSelector('[data-state=finish] #results')
@@ -110,17 +122,19 @@ async function run(touch) {
       .slice(1)
       .map((t, i) => t - samples[i])
       .sort((a, b) => a - b)
-    const pb = JSON.parse(localStorage.getItem('rift.1'))
+    const pb = JSON.parse(localStorage.getItem('rift.2'))
     return {
       gpu: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
       size: [c.width, c.height],
       fps: (1000 * times.length) / (samples.at(-1) - samples[0]),
       p95ms: times[Math.floor(0.95 * times.length)],
+      missed: window.missed,
       splits: pb,
     }
   })
   console.log(prefix, stats)
   assert.equal(stats.splits.length, 4)
+  assert.equal(stats.missed, touch)
   assert.equal(await page.locator('#results span').count(), 3)
   await page.reload()
   await page.waitForSelector('#start')

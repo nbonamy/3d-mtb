@@ -19,7 +19,7 @@ let b = rider(),
   splitUntil = 0
 let best = []
 try {
-  const saved = JSON.parse(localStorage.getItem('rift.1'))
+  const saved = JSON.parse(localStorage.getItem('rift.2'))
   if (Array.isArray(saved) && saved.length === 4 && saved.every(Number.isFinite)) best = saved
 } catch {}
 const format = (t) => {
@@ -72,7 +72,7 @@ function finishRun() {
   if (record) {
     best = b.times.slice()
     try {
-      localStorage.setItem('rift.1', JSON.stringify(best))
+      localStorage.setItem('rift.2', JSON.stringify(best))
     } catch {}
   }
   $('h1').textContent = format(b.time)
@@ -196,6 +196,7 @@ function draw() {
 }
 function update(seconds) {
   const input = controls()
+  const misses = b.misses
   const split = b.times.length
   carry += seconds
   let impact = 0
@@ -203,6 +204,12 @@ function update(seconds) {
     step(b, input)
     carry -= dt
     impact = Math.max(impact, b.impact)
+  }
+  if (b.misses > misses) {
+    scene.reset()
+    tone(81, 0.32, 0.42)
+    $('#split').textContent = 'MISSED GAP'
+    splitUntil = b.time + 1.45
   }
   if (impact > 1.3) tone(106, Math.min(0.32, impact * 0.033), 0.18)
   if (b.times.length > split && !b.done) {
