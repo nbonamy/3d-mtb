@@ -8,11 +8,13 @@ For tight turns, briefly hold Shift while steering at speed on dirt. The rear wh
 
 The minimap shows the trail ahead. Turquoise lines mark the two wall rides. Steer onto the boards at speed, turn through the bend and aim back at the dirt on the exit. Orange chevrons mark jumps.
 
-Throw a trick after leaving a wooden ramp and release before landing. A sideways landing scrubs speed. Wall rides and clean tricks earn style points. Your best score and fastest time are saved separately in this browser.
+Throw a trick after leaving a wooden ramp and release before landing. A sideways landing scrubs speed. Wall rides and clean tricks earn style points.
 
-Choose **Save run** at the finish to publish your three initials, time, splits, style and ghost. Skip it to keep your ride private. Open **Records** to switch between Time and Style or compare Mine with All-time. Mine follows this browser, even if you change initials.
+Beat your fastest time or highest style score to open the congratulations screen. Enter or update your three initials, then choose **Save record** to keep your bests on this device and publish your initials, time, splits, style and ghost. **Skip** or Escape on the congratulations screen discards the record and ghost. On other finishes, choose **Save run** from the results.
 
-On the time board, choose **Race ghost** to follow a turquoise trail and minimap marker. Ghosts never collide with your bike. Remove one in Records. Pause and choose **Back to game selection** to leave the course.
+Open **Records** to switch between Time and Style or compare Mine with All-time. Mine follows this browser, even if you change initials.
+
+On the time board, choose **Race ghost** to follow a turquoise trail and minimap marker. Ghosts never collide with your bike. Remove one in Records. Choose **Back to game selection** from the start or pause screen to leave the course.
 
 ## Play locally
 
@@ -40,7 +42,7 @@ Open [the start gate](http://127.0.0.1:5199/). For shared engine development, se
 
 ## Checks
 
-Run `npm test` for physics and camera tests. Run `npm run build` and `npm run preview`, then `node tests/play.mjs` in another terminal with Playwright Chromium installed. The browser check rides the course on desktop and in touch emulation, reports frame timings and saves screenshots in `.check/screens`.
+Run `npm test` for physics and camera tests and `node tests/finish.mjs` for record entry. Run `npm run build` and `npm run preview`, then `node tests/play.mjs` in another terminal with Playwright Chromium installed. The browser check rides the course on desktop and in touch emulation, reports frame timings and saves screenshots in `.check/screens`.
 
 The local Vite servers proxy arcade requests to the shared server at `http://127.0.0.1:8787`. With that server running, use `ARCADE_TEST=1 node tests/play.mjs` to test local submissions, retry, ghost playback and game selection. Ordinary play checks never submit scores.
 

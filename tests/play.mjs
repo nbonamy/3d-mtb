@@ -21,6 +21,10 @@ async function run(touch) {
     deviceScaleFactor: touch ? 2 : 1,
   })
   const errors = []
+  let submissions = 0
+  page.on('request', (req) => {
+    if (new URL(req.url()).searchParams.get('action') === 'submit') submissions++
+  })
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('console', (m) => {
     if (m.type() === 'error' || m.text().includes('shader failure')) errors.push(m.text())
@@ -43,11 +47,14 @@ async function run(touch) {
   })
   await page.goto(url)
   await page.waitForSelector('#start')
+  const back = page.getByRole('link', { name: 'Back to game selection' })
+  assert.ok(await back.isVisible())
   await snap('gate')
   await click('#sound')
   assert.ok(await page.locator('.silent').count())
   await click('#sound')
   await click('#start')
+  assert.ok(await back.isHidden())
   await page.waitForFunction(() => Number(document.querySelector('#kmh').innerText) > 20)
   const code = (key) => (key.startsWith('Shift') ? key : 'Arrow' + key)
   let hold, release, input
@@ -162,7 +169,7 @@ async function run(touch) {
     runout: 1062,
   })
   const frames = []
-  rideLine(rider(), { rocks: !touch, drift: true }, ({ s }, keys) => {
+  const expected = rideLine(rider(), { rocks: !touch, drift: true }, ({ s }, keys) => {
     frames.push({ s, keys })
   })
   let last = [],
@@ -202,6 +209,14 @@ async function run(touch) {
   await input([], last)
   assert.equal(missed, touch)
   await page.waitForSelector('[data-state=finish] #results')
+  await page.waitForSelector('#victory')
+  assert.equal(await page.locator('#initials').evaluate((el) => el === document.activeElement), true)
+  assert.match(await page.locator('#score').textContent(), new RegExp('Style  ' + expected.style))
+  assert.equal(await page.locator('#timeBest strong').textContent(), '1:' + (expected.time - 60).toFixed(3))
+  assert.equal(await page.locator('#styleBest strong').textContent(), String(expected.style))
+  assert.equal(await page.evaluate(() => localStorage.getItem('rift.4')), null)
+  assert.equal(await page.evaluate(() => localStorage.getItem('rift.4.style')), null)
+  await page.waitForTimeout(500)
   await snap('finish')
   const stats = await page.evaluate(() => {
     const c = document.querySelector('canvas'),
@@ -210,24 +225,30 @@ async function run(touch) {
       .slice(1)
       .map((t, i) => t - samples[i])
       .sort((a, b) => a - b)
-    const pb = JSON.parse(localStorage.getItem('rift.4'))
     return {
       gpu: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
       openingFps: (1000 * times.length) / (samples.at(-1) - samples[0]),
       p95ms: times[Math.floor(0.95 * times.length)],
-      style: Number(localStorage.getItem('rift.4.style')),
-      splits: pb,
     }
   })
-  console.log(prefix, { stopped, missed, size, ...stats })
-  assert.equal(stats.splits.length, 4)
-  assert.ok(stats.style >= 500)
+  console.log(prefix, { stopped, missed, size, ...stats, time: expected.time, style: expected.style })
   assert.equal(await page.locator('#results span').count(), 3)
+  assert.equal(submissions, 0)
   const arcade = process.env.ARCADE_TEST === '1'
-  if (arcade) await testArcade(page, touch, click, snap, stats)
+  if (arcade) await testArcade(page, touch, click, snap, expected)
+  else {
+    await click('#skip')
+    assert.equal(await page.locator('#saveRun').isVisible(), false)
+    assert.equal(await page.evaluate(() => localStorage.getItem('rift.4.style')), null)
+    await snap('results')
+  }
   await page.reload()
   await page.waitForSelector('#start')
-  assert.match(await page.locator('#record').innerText(), /best/i)
+  if (arcade) assert.match(await page.locator('#record').innerText(), /best/i)
+  else {
+    assert.equal(submissions, 0)
+    assert.equal(await page.locator('#record').textContent(), '')
+  }
   if (arcade) await testBack(page, touch, click)
   assert.deepEqual(errors, [])
   await page.close()

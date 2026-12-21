@@ -21,7 +21,7 @@ let b = rider(),
   carry = 0,
   splitUntil = 0
 const map = minimap($('#map'))
-const arcade = records()
+const arcade = records(saveBest)
 let tape
 for (const s of splits.slice(0, -1)) {
   const mark = document.createElement('i')
@@ -31,8 +31,11 @@ for (const s of splits.slice(0, -1)) {
 let styleBest = 0
 let best = []
 try {
-  styleBest = Number(localStorage.getItem('rift.4.style')) || 0
-  const saved = JSON.parse(localStorage.getItem('rift.4'))
+  // Previous versions stored bare scores and split arrays.
+  const points = JSON.parse(localStorage.getItem('rift.4.style'))
+  styleBest = Number(points?.points ?? points) || 0
+  const record = JSON.parse(localStorage.getItem('rift.4'))
+  const saved = record?.splits ?? record
   if (Array.isArray(saved) && saved.length === 4 && saved.every(Number.isFinite)) best = saved
 } catch {}
 const format = (t) => {
@@ -84,31 +87,38 @@ function pause() {
   }
 }
 
-function finishRun() {
-  mode('finish')
-  arcade.finish(b, tape.ghost)
-  const record = !best.length || b.time < best.at(-1)
-  if (record) {
+function saveBest(name) {
+  if (!best.length || b.time < best.at(-1)) {
     best = b.times.slice()
     try {
-      localStorage.setItem('rift.4', JSON.stringify(best))
+      localStorage.setItem('rift.4', JSON.stringify({ name, splits: best }))
     } catch {}
   }
   if (b.style > styleBest) {
     styleBest = b.style
     try {
-      localStorage.setItem('rift.4.style', String(styleBest))
+      localStorage.setItem('rift.4.style', JSON.stringify({ name, points: styleBest }))
     } catch {}
   }
   $('#score').textContent = 'Style  ' + b.style + '　/　Best  ' + styleBest
+}
+
+function finishRun() {
+  mode('finish')
+  const time = !best.length || b.time < best.at(-1)
+  const style = b.style > styleBest
+  $('#score').textContent = 'Style  ' + b.style + (styleBest ? '　/　Best  ' + styleBest : '')
   $('h1').textContent = format(b.time)
   $('#start span').textContent = 'Ride again'
-  $('#record').textContent = record ? 'Personal best' : bestText()
+  $('#record').textContent = time ? 'Personal best' : style ? 'Style record' : bestText()
   $('#results').innerHTML = b.times
     .slice(0, 3)
     .map((t, i) => '<span><small>Split 0' + (i + 1) + '</small>' + format(t) + '</span>')
     .join('')
-  ;[523, 659, 784, 1046].forEach((hz, i) => tone(hz, 0.102, 0.41, i * 0.105))
+  arcade.finish(b, tape.ghost, { time, style })
+  tape = null
+  const notes = time || style ? [523, 659, 784, 1046, 784, 1046, 1318, 1568] : [523, 659, 784, 1046]
+  notes.forEach((hz, i) => tone(hz, 0.102, 0.41, i * 0.105))
 }
 
 $('#start').onclick = () => begin()

@@ -30,7 +30,7 @@ function clock(ms) {
   return Math.floor(ms / 60000) + ':' + ((ms % 60000) / 1000).toFixed(3).padStart(6, '0')
 }
 
-export function records() {
+export function records(saveBest) {
   let metric = 'time',
     scope = 'all',
     run,
@@ -88,6 +88,12 @@ export function records() {
     return item
   }
 
+  function suggestName(api) {
+    if (input.value || run?.edited || run?.name) return
+    input.value = api.name
+    if (document.activeElement === input) input.select()
+  }
+
   async function refresh() {
     const id = ++request
     list.replaceChildren()
@@ -96,7 +102,7 @@ export function records() {
     try {
       const api = await connect()
       if (id !== request) return
-      if (!input.value && !run?.name) input.value = api.name
+      suggestName(api)
       const { scores } = await api.list({ board, metric, scope, limit: scope === 'mine' ? 20 : 10 })
       if (id !== request) return
       list.replaceChildren(...scores.map(row))
@@ -122,36 +128,75 @@ export function records() {
     }
   }
 
-  function show() {
-    dialog.showModal()
+  function presentation(celebrate) {
+    dialog.classList.toggle('celebrate', celebrate)
+    dialog.setAttribute('aria-labelledby', celebrate ? 'winTitle' : 'boardTitle')
+    $('#publish').textContent = run?.name ? 'Retry' : celebrate ? 'Save record' : 'Save run'
     dialog.scrollTop = 0
+  }
+
+  function show() {
+    presentation(false)
+    dialog.showModal()
     refresh()
   }
   $('#records').onclick = show
   $('#saveRun').onclick = () => {
     show()
-    input.focus()
+    input.select()
   }
-  $('#closeBoard').onclick = $('#skip').onclick = () => dialog.close()
+  function reset() {
+    run = null
+    form.hidden = $('#saveRun').hidden = true
+    input.value = ''
+    input.disabled = $('#publish').disabled = false
+    $('#skip').textContent = 'Skip'
+    saveStatus.textContent = ''
+  }
+
+  function discard() {
+    if (!run || run.name) return
+    reset()
+    $('#record').textContent = 'Run discarded'
+  }
+  $('#closeBoard').onclick = () => dialog.close()
+  $('#skip').onclick = () => {
+    discard()
+    dialog.close()
+  }
+  dialog.oncancel = () => {
+    if (dialog.classList.contains('celebrate')) discard()
+  }
   dialog.onclose = () => {
     request++
   }
   input.oninput = () => {
+    run.edited = true
     input.value = input.value.replace(/[^a-z0-9]/gi, '').toUpperCase()
+  }
+  input.onclick = () => {
+    if (!run.edited) input.select()
+  }
+  // A held pedal key can keep repeating after the finish takes focus.
+  input.onkeydown = (event) => {
+    if (event.repeat && event.key.length === 1) event.preventDefault()
   }
 
   form.onsubmit = async (e) => {
     e.preventDefault()
     const current = run
     if (!current || current.saving || !/^[A-Z0-9]{3}$/.test(input.value)) return
-    const name = input.value
+    if (!current.name) {
+      current.name = input.value
+      saveBest(current.name)
+    }
     current.saving = true
+    $('#skip').textContent = 'Close'
     input.disabled = $('#publish').disabled = true
     saveStatus.textContent = 'Saving…'
     try {
       const api = await connect()
       current.runId ??= crypto.randomUUID()
-      current.name ??= name
       const common = { board, runId: current.runId, name: current.name }
       const { splits, points, ghost } = current
       // Keep successful responses across retries if only one metric made it.
@@ -171,15 +216,18 @@ export function records() {
       }
       saveStatus.textContent = rank('Time', current.timeResult) + '  ·  ' + rank('Style', current.styleResult)
       form.hidden = $('#saveRun').hidden = true
-      if (dialog.open) refresh()
+      if (dialog.open) {
+        presentation(false)
+        $('#closeBoard').focus()
+        refresh()
+      }
     } catch {
       if (run !== current) return
-      input.disabled = !!current.name
       $('#publish').disabled = false
       $('#publish').textContent = 'Retry'
       saveStatus.textContent = current.timeResult
         ? 'Time saved. Retry to save style.'
-        : 'Could not confirm the save. Try again.'
+        : 'Could not confirm publication. Try again.'
     } finally {
       current.saving = false
     }
@@ -192,18 +240,29 @@ export function records() {
     get rival() {
       return rival
     },
-    reset() {
-      run = null
-      form.hidden = $('#saveRun').hidden = true
-      input.value = ''
-      input.disabled = $('#publish').disabled = false
-      $('#publish').textContent = 'Save run'
-      saveStatus.textContent = ''
-    },
-    finish(b, ghost) {
+    reset,
+    finish(b, ghost, { time, style }) {
       if (b.time > 3600) return
       run = { splits: b.times.map((t) => Math.round(t * 1000)), points: b.style, ghost }
       form.hidden = $('#saveRun').hidden = false
+      if (!time && !style) return
+      $('#timeBest').hidden = !time
+      $('#styleBest').hidden = !style
+      $('#timeBest strong').textContent = clock(run.splits.at(-1))
+      $('#styleBest strong').textContent = b.style.toLocaleString()
+      presentation(true)
+      dialog.showModal()
+      input.focus({ preventScroll: true })
+      // Prefill without sending the run or requesting a leaderboard session.
+      const current = run
+      connect()
+        .then((api) => {
+          if (run === current && dialog.open) suggestName(api)
+        })
+        .catch(() => {
+          if (run === current && !current.name)
+            saveStatus.textContent = 'Offline. Enter initials to save your best on this device.'
+        })
     },
   }
 }

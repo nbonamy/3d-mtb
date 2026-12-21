@@ -21,11 +21,6 @@ export async function testArcade(page, touch, click, snap, stats) {
     }
     return route.continue()
   })
-  await click('#saveRun')
-  await click('#skip')
-  assert.equal(posts.length, 0)
-  assert.equal(await page.locator('body').getAttribute('data-state'), 'finish')
-  await click('#saveRun')
   const initials = page.locator('#initials')
   await initials.fill('!z')
   assert.equal(await initials.inputValue(), 'Z')
@@ -50,12 +45,19 @@ export async function testArcade(page, touch, click, snap, stats) {
   const time = posts[0]
   assert.deepEqual(
     time.splits,
-    stats.splits.map((t) => Math.round(t * 1000)),
+    stats.times.map((t) => Math.round(t * 1000)),
   )
   assert.equal(time.value, time.splits.at(-1))
   assert.equal(time.ghost.frames.at(-1)[0], time.value)
   assert.equal(posts.at(-1).value, stats.style)
   assert.equal(posts.at(-1).ghost, undefined)
+  const saved = await page.evaluate(() =>
+    ['rift.4', 'rift.4.style'].map((k) => JSON.parse(localStorage.getItem(k))),
+  )
+  assert.deepEqual(saved, [
+    { name, splits: stats.times },
+    { name, points: stats.style },
+  ])
   await click('[data-scope=mine]')
   await page.waitForSelector('#standings .mine button')
   assert.equal(await page.locator('#standings li').count(), 1)

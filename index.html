@@ -76,6 +76,33 @@
       </div>
     </section>
     <dialog id="arcade" aria-labelledby="boardTitle">
+      <section id="victory">
+        <svg viewBox="0 0 240 80" aria-hidden="true">
+          <g fill="#ff5725">
+            <path d="M12 24h66l5 8H25zm20 13h51l5 8H45zm20 13h36l5 8H65z" />
+            <path d="M228 24h-66l-5 8h58zm-20 13h-51l-5 8h43zm-20 13h-36l-5 8h28z" />
+          </g>
+          <path stroke="#ffb332" stroke-width="5" d="M101 15H87q0 24 22 24m30-24h14q0 24-22 24" />
+          <path fill="#ffc143" d="M98 8h44q0 36-18 42v10l10 5v5h-28v-5l10-5V50Q98 44 98 8" />
+          <path fill="#ff8d19" d="M136 8h6q0 36-18 42l-8 0q20-9 20-42" />
+          <path fill="#fff5a2" d="M96 5h48v6H96zm6 10h5l2 15q-6-4-7-15" />
+          <path
+            fill="#713310"
+            d="m120 17 3.2 6.7 7.3 1-5.3 5.2 1.3 7.2-6.5-3.4-6.5 3.4 1.3-7.2-5.3-5.2 7.3-1z"
+          />
+          <path fill="#ffde75" d="M102 68h36v6h-36z" />
+          <path
+            fill="#fff4b1"
+            d="m67 1 2 7 7 2-7 2-2 7-2-7-7-2 7-2zm114 4 2 5 5 2-5 2-2 5-2-5-5-2 5-2zm-25 46 2 6 6 2-6 2-2 6-2-6-6-2 6-2z"
+          />
+        </svg>
+        <h2 id="winTitle">Congratulations!</h2>
+        <small>New personal best</small>
+        <div id="highs">
+          <div id="timeBest"><strong></strong><small>Fastest time</small></div>
+          <div id="styleBest"><strong></strong><small>Style points</small></div>
+        </div>
+      </section>
       <header>
         <div>
           <small>Copper Ridge</small>
@@ -93,11 +120,12 @@
           placeholder="AAA"
           autocapitalize="characters"
           autocomplete="off"
+          enterkeyhint="done"
           spellcheck="false"
         />
         <button id="publish">Save run</button>
         <button id="skip" type="button">Skip</button>
-        <p>Saving makes your initials, time, style and ghost public.</p>
+        <p>Save to publish your initials, scores and ghost. Skip to discard.</p>
       </form>
       <p id="saveStatus" role="status"></p>
       <div id="rival" hidden><span></span><button id="removeGhost">Remove ghost</button></div>
