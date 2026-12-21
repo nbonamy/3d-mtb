@@ -7,6 +7,9 @@ import {
   fork,
   terrain as trailFloor,
   gaps,
+  walls,
+  wallAt,
+  wallHeight,
   deckHeight,
   deckHalfWidth,
   deckLength,
@@ -52,7 +55,12 @@ function strip(start, cast) {
 
   // Keep the vertex spacing tight where either wheel can make contact.
   const xs = [
+    -110,
+    -78,
+    -56,
     -44,
+    -35,
+    -30,
     -26,
     -17,
     -12,
@@ -64,16 +72,21 @@ function strip(start, cast) {
     12,
     17,
     26,
+    30,
+    35,
     44,
+    56,
+    78,
+    110,
   ]
   for (let s = start; s <= end; s += 0.5) {
     const row = position.length / 3
-    const ravine = gaps.some((g) => s > g.lip && s < g.lip + g.length)
+    const ravine = gaps.find((g) => s > g.lip && s < g.lip + g.length)
     for (const x of xs) {
       const cross = trailFloor(s, x - 0.25) - trailFloor(s, x + 0.25)
       const grade = trailFloor(s + 0.25, x) - trailFloor(s - 0.25, x) + cross * tangent(s)
       const n = new Vector3(cross, 0.5, grade).normalize()
-      const stone = ravine && Math.abs(x) < 6
+      const stone = ravine && Math.abs(x) < (ravine.depth ? 115 : 6)
       vertex(
         [center(s) + x, trailFloor(s, x), -s],
         n.toArray(),
@@ -234,9 +247,77 @@ function strip(start, cast) {
         0.123,
       )
     }
+  // Build each section in its own draw strip. The collision surface and wood
+  // share exactly the same profile, including the entry and exit transitions.
+  for (const w of walls) {
+    const point = (t, u) => new Vector3(center(t) + w.side * u, wallHeight(w, t, u), -t)
+    for (let s = Math.max(w.start, start); s < Math.min(w.end, end); s += 0.5) {
+      for (let u = 1; u < 4; u += 0.25) {
+        const a = point(s, u),
+          b = point(s, u + 0.25),
+          c = point(s + 0.5, u + 0.25),
+          d = point(s + 0.5, u)
+        const n = b.clone().sub(a).cross(d.clone().sub(a)).normalize().multiplyScalar(w.side)
+        quad(
+          a.toArray(),
+          b.toArray(),
+          c.toArray(),
+          d.toArray(),
+          [0.44, 0.245, 0.11],
+          20,
+          u,
+          s - w.start,
+          0.25,
+          0.5,
+          n.toArray(),
+        )
+      }
+      const top = point(s, 4),
+        next = point(s + 0.5, 4)
+      quad(
+        top.toArray(),
+        next.toArray(),
+        [next.x, next.y - 0.24, next.z],
+        [top.x, top.y - 0.24, top.z],
+        orange,
+      )
+      if (s % 2 === 0) {
+        const foot = trailFloor(s, w.side * 4) - 0.2
+        post(top.x + w.side * 0.11, foot, -s, 0.11, top.y - foot - 0.15, 0.11, [0.24, 0.15, 0.07])
+      }
+    }
+  }
   for (const g of gaps) {
-    if (!inRange(g.lip)) continue
+    const l = g.lip
     const w = deckHalfWidth
+    for (const side of sides) {
+      for (const s of [l, l + g.length]) {
+        if (!inRange(s)) continue
+        const x = side * (s === l ? w + 0.08 : 2.33)
+        const y = s === l ? deckHeight(g, s) : trailFloor(s, x)
+        const h = s === l ? 1.12 : g.depth ? 4 : 2.42
+        const foot = trailFloor(s, x) - 0.35
+        post(center(s) + x, foot, -s, 0.067, y + h - foot, 0.067, orange, 8)
+        for (let j = 0; j < 2; j++)
+          post(center(s) + x, y + h - 0.2 - j * 0.34, -s, 0.069, 0.16, 0.069, white, 8)
+      }
+    }
+    // Keep the far cliff and water in the draw window all the way to touchdown.
+    if (g.depth && end > l && start < l + g.length) {
+      const y = base(l) - g.depth + 1
+      const a = Math.max(start, l),
+        b = Math.min(end, l + g.length)
+      quad([-110, y, -a], [110, y, -a], [110, y, -b], [-110, y, -b], white, 21)
+      for (let i = 0; i < 74; i++) {
+        const s = a + r() * (b - a)
+        const x = (r() - 0.5) * 115
+        const rim = Math.min(s - l, l + g.length - s)
+        if (rim < 5 && Math.abs(x) < 8) continue
+        const size = 0.4 + r() * (rim < 15 ? 3.7 : 1.6)
+        rock(x, Math.max(y, trailFloor(s, x)) - size * 0.45, -s, size)
+      }
+    }
+    if (!inRange(g.lip)) continue
     const timber = [0.49, 0.29, 0.135]
     const point = (s, x, dy = 0) => [center(s) + x, deckHeight(g, s) + dy, -s]
     for (let s = g.lip - deckLength; s < g.lip; s += 0.25) {
@@ -268,7 +349,6 @@ function strip(start, cast) {
         }
       }
     }
-    const l = g.lip
     quad(
       point(l, -w),
       point(l, w),
@@ -287,16 +367,8 @@ function strip(start, cast) {
       const x = side * 2.15
       post(center(start) + x, trailFloor(start, x) - 0.2, -start, 0.055, 1.52, 0.055, dark, 8)
       sign(start, x, 0.65, 0.79, 0.66, 6)
-      for (const s of [l, l + g.length]) {
-        const x = side * (s === l ? w + 0.08 : 2.33)
-        const y = s === l ? deckHeight(g, s) : trailFloor(s, x)
-        const h = s === l ? 1.12 : 2.42
-        const foot = trailFloor(s, x) - 0.35
-        post(center(s) + x, foot, -s, 0.067, y + h - foot, 0.067, orange, 8)
-        for (let j = 0; j < 2; j++)
-          post(center(s) + x, y + h - 0.2 - j * 0.34, -s, 0.069, 0.16, 0.069, white, 8)
-      }
     }
+    if (g.depth) continue
     for (let j = 0; j < 48; j++) {
       const s = l + 1.5 + r() * (g.length - 3)
       const x = r() * 10 - 5
@@ -325,6 +397,7 @@ function strip(start, cast) {
       sign(s - 23, -2.62, 0.65, 1.1, 0.55, 7)
     }
   for (const s of turns) {
+    if (wallAt(s)) continue
     const dir = Math.sign(tangent(s + 6))
     for (let k = 0; k < 3; k++) {
       const t = s - 6 + k * 2.5
@@ -338,7 +411,7 @@ function strip(start, cast) {
   for (const side of sides) {
     // Course tape and flexible start flags.
     for (let s = start; s < end; s += 2)
-      if (s >= 0 && (s < 28 || (s >= 932 && s < 974))) {
+      if (s >= 0 && (s < 28 || (s >= finish - 36 && s < finish + 14))) {
         const tape = (t) => {
           const offset = side * (t <= 6 ? 1.58 : width(t) + 0.47)
           return [center(t) + offset, trailFloor(t, offset), -t]
@@ -369,7 +442,7 @@ function strip(start, cast) {
           }
         }
       }
-    for (const s of [2.4, 8, 17, 936, 950, 966])
+    for (const s of [2.4, 8, 17, finish - 30, finish - 12, finish + 6])
       if (inRange(s)) {
         const x = center(s) + side * (s < 5 ? 1.58 : s < 20 ? 3 : 3.72),
           z = -s,
@@ -390,17 +463,21 @@ function strip(start, cast) {
         )
       }
 
+    const clear = (s, x) =>
+      (wallAt(s)?.side === side && Math.abs(x) < 4.8) ||
+      gaps.some((g) => g.depth && s > g.lip && s < g.lip + g.length)
     for (let j = 0; j < 22; j++) {
       const s = start + r() * step
       const offset = 4.4 + fork(s) + Math.pow(r(), 1.42) * 31
       if (
         (s < 34 || s > 926 || (s > 265 && s < 328) || (s > 587 && s < 652)) &&
-        offset < (side === 1 ? 35 : 18)
+        offset < (s >= 1043 ? 8 : side === 1 ? 35 : 18)
       )
         continue
       const x = center(s) + side * offset,
         z = -s,
         y = terrain(s, side * offset) - 0.4
+      if (clear(s, offset) || (wallAt(s)?.side === side && offset < 8)) continue
       if (s < 102 && Math.abs(center(s) + side * offset) < s * 0.26) continue
       const type = r() < 0.08 ? 3 : r() < 0.67 ? 1 : r() < 0.36 ? 2 : 0
       const h = (type === 3 ? 8 : 11) + r() * 11,
@@ -442,7 +519,7 @@ function strip(start, cast) {
       const x = center(s) + side * offset,
         z = -s,
         y = terrain(s, side * offset)
-      if (s < 6 && offset < 3.8) continue
+      if (clear(s, offset) || (s < 6 && offset < 3.8)) continue
       const delta = offset - width(s) - fork(s)
       if (j < 23) rock(x, y - 0.03, z, 0.06 + r() * Math.min(delta * 0.42, 1.24))
       else {
@@ -461,7 +538,7 @@ function strip(start, cast) {
       const d = detail() ** 2 * 15
       let x = side * (width(s) + fork(s) + d - 0.15)
       if (j % 9 === 0 && fork(s) > 2.1) x = side * detail() * (fork(s) - 1.77)
-      if (s < 6 && Math.abs(x) < 2.13) continue
+      if (clear(s, x) || (s < 6 && Math.abs(x) < 2.13)) continue
       const px = center(s) + x
       const size = (0.27 + 0.43 * detail()) * Math.min(1.22, 0.56 + d * 0.36)
       const angle = detail() * Math.PI
@@ -490,6 +567,7 @@ function strip(start, cast) {
       const s = start + r() * step
       if (s < 6) continue
       const offset = side * (width(s) + fork(s) - r() ** 3 * 1.84)
+      if (clear(s, offset)) continue
       rock(center(s) + offset, trailFloor(s, offset), -s, 0.014 + r() * 0.068)
     }
   }

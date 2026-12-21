@@ -1,3 +1,4 @@
+import { rideLine } from './line.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
@@ -33,13 +34,14 @@ for (const turn of [-1, 1])
     },
   )
 
-test('trail-following bank lowers the inside grip in consecutive opposite bends', () => {
-  const b = rider()
+test('manual steering lowers the inside grip in consecutive opposite bends', () => {
   for (const [station, side] of [
     [22, 1],
     [52, -1],
   ]) {
-    while (b.s < station) step(b, { pedal: true })
+    const b = rideLine(rider(), { wallLine: 0 }, (b) => b.s < station - 4)
+    while (b.s < station && b.time < 10) step(b, { turn: side })
+    assert.ok(b.s >= station)
     const poses = []
     const camera = new PerspectiveCamera(72, 16 / 9, 0.05, 110)
     mount(

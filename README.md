@@ -1,8 +1,12 @@
 # RIFT
 
-Ride Copper Ridge, a 1.09 km downhill time trial with 217 m of descent. Brake before the switchbacks, steer around the rock gardens and pedal into the three wooden ramps. Keep right of the last rock garden to carry speed across the biggest gap. A missed jump costs you a remount while the clock keeps running.
+Ride Copper Ridge, a 1.22 km downhill time trial with 266 m of descent. Choose a line through the rock gardens and forks, then pedal into the four timber jumps. The last one clears a 50 m gorge. A missed jump costs you a remount while the clock keeps running.
 
-The bike follows the trail when you release steering. Three splits compare your run to your best finish in this browser.
+Steer through each bend. Release to straighten the bars and keep your heading. If you hit the brush, hold the indicated direction to turn back onto the trail. The clock keeps running.
+
+The minimap shows the trail ahead. Turquoise lines mark the two wall rides. Steer onto the boards at speed, turn through the bend and aim back at the dirt on the exit. Orange chevrons mark jumps.
+
+Throw a trick after leaving a wooden ramp and release before landing. A sideways landing scrubs speed. Wall rides and clean tricks earn style points. Your best score and fastest time are saved separately in this browser.
 
 ## Play locally
 
@@ -21,6 +25,8 @@ Open [the start gate](http://127.0.0.1:5199/). For shared engine development, se
 | Steer | ← → or A D | Hold either arrow |
 | Pedal | ↑ or W | Hold Pedal |
 | Brake | ↓, S or Space | Hold Brake |
+| Whip in midair | Hold ← or → | Hold either arrow |
+| Tabletop in midair | Hold ↓ or Space | Hold Brake |
 | Pause | Esc | Pause |
 | Restart | R | Circular arrow |
 | Sound | M | Speaker |

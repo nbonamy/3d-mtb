@@ -15,7 +15,7 @@ body {
   background: #111b20;
   color: white;
 }
-canvas {
+body > canvas {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -300,14 +300,60 @@ kbd:last-of-type {
   width: 9px;
   box-shadow: 0 1px 5px #0006;
 }
-#progress i:nth-child(2) {
-  left: 25%;
+#map {
+  position: absolute;
+  right: max(27px, env(safe-area-inset-right));
+  top: max(82px, calc(env(safe-area-inset-top) + 60px));
+  height: clamp(125px, 25vh, 220px);
+  width: auto;
+  mask-image: linear-gradient(transparent, black 16%, black 84%, transparent);
+  filter: drop-shadow(0 2px 3px #05152461);
 }
-#progress i:nth-child(3) {
+#score:not(:empty) {
+  display: block;
+  margin-top: 16px;
+}
+#style:not(:empty) {
+  display: block;
+  margin-top: 5px;
+  color: #77fff3;
+}
+#stunt:not(:empty) {
+  position: absolute;
+  top: 12%;
   left: 50%;
+  transform: translateX(-50%) skewX(-7deg);
+  padding: 5px 15px;
+  background: #091728c9;
+  border-bottom: 3px solid var(--accent);
+  font: italic 800 clamp(18px, 2.1vw, 30px) Ridge;
+  white-space: pre;
+  text-transform: uppercase;
 }
-#progress i:nth-child(4) {
-  left: 75%;
+#stunt.earned:not(:empty) {
+  border-color: #55e4df;
+}
+@media (max-height: 500px) {
+  #stunt:not(:empty) {
+    top: 18%;
+  }
+  #map {
+    right: max(12px, env(safe-area-inset-right));
+    height: min(32vh, 133px);
+  }
+}
+@media (max-width: 600px) {
+  #map {
+    top: 22%;
+    right: 6px;
+    height: 145px;
+  }
+  #stunt:not(:empty) {
+    top: 16%;
+  }
+  #score {
+    text-align: center;
+  }
 }
 #split {
   position: absolute;

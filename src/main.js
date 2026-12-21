@@ -3,7 +3,8 @@ import { sky, sunlight } from './light.js'
 import { buildWorld } from './world.js'
 import { mount } from './bike.js'
 import { rider, step, dt } from './ride.js'
-import { distance, finish, base } from './course.js'
+import { minimap } from './minimap.js'
+import { distance, finish, base, walls, gaps, splits } from './course.js'
 import { mix, mute, tone, unlock } from './audio.js'
 
 const $ = (selector) => document.querySelector(selector)
@@ -17,9 +18,17 @@ let b = rider(),
   previous = 0,
   carry = 0,
   splitUntil = 0
+const map = minimap($('#map'))
+for (const s of splits.slice(0, -1)) {
+  const mark = document.createElement('i')
+  mark.style.left = (s / finish) * 100 + '%'
+  $('#progress').append(mark)
+}
+let styleBest = 0
 let best = []
 try {
-  const saved = JSON.parse(localStorage.getItem('rift.2'))
+  styleBest = Number(localStorage.getItem('rift.4.style')) || 0
+  const saved = JSON.parse(localStorage.getItem('rift.4'))
   if (Array.isArray(saved) && saved.length === 4 && saved.every(Number.isFinite)) best = saved
 } catch {}
 const format = (t) => {
@@ -48,6 +57,9 @@ function begin(restart = false) {
     carry = splitUntil = 0
     $('#split').textContent = ''
     $('#results').replaceChildren()
+    $('#score').textContent = ''
+    $('#style').textContent = ''
+    $('#stunt').textContent = ''
     $('#record').textContent = bestText()
     $('#best').textContent = bestText()
     scene.reset()
@@ -72,9 +84,16 @@ function finishRun() {
   if (record) {
     best = b.times.slice()
     try {
-      localStorage.setItem('rift.2', JSON.stringify(best))
+      localStorage.setItem('rift.4', JSON.stringify(best))
     } catch {}
   }
+  if (b.style > styleBest) {
+    styleBest = b.style
+    try {
+      localStorage.setItem('rift.4.style', String(styleBest))
+    } catch {}
+  }
+  $('#score').textContent = 'Style  ' + b.style + '　/　Best  ' + styleBest
   $('h1').textContent = format(b.time)
   $('#start span').textContent = 'Ride again'
   $('#record').textContent = record ? 'Personal best' : bestText()
@@ -125,6 +144,8 @@ function pointer(e) {
   } else pointers.delete(e.pointerId)
 }
 for (const button of document.querySelectorAll('[data-key]')) {
+  // Suppress the synthetic click on Ride Again when a held pedal disappears at the finish.
+  button.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false })
   button.onpointerdown = (e) => {
     button.setPointerCapture(e.pointerId)
     pointer(e)
@@ -152,7 +173,7 @@ function controls() {
 
 async function boot() {
   await document.fonts.load('italic 800 106px Ridge')
-  const engine = createEngine(document.querySelector('canvas'), { mode: touch ? 'basic' : 'auto' })
+  const engine = createEngine($('body > canvas'), { mode: touch ? 'basic' : 'auto' })
   const { cast, shader, cutout } = await sunlight()
   scene = await engine.load({
     build: () => buildWorld(cast),
@@ -194,8 +215,31 @@ function draw() {
   scene.setShadowCenter(scene.camera.position.x, b.y, -b.s - 12)
   scene.render(b.time)
 }
+function stuntHud() {
+  const wall = walls.find((w) => b.s > w.start - 18 && b.s < w.start + 4)
+  const gap = gaps.find((g) => b.s > g.lip - 28 && b.s <= g.lip)
+  let caption = ''
+  if (b.flight) {
+    const trick = b.figure || 'Air'
+    caption = trick + '  ' + b.flight.toFixed(1) + ' s'
+    // Read against the landing grade, not the river bed far below.
+    if (Math.abs(b.trick) > 0.3 && b.vy < 0 && b.y - base(b.s) < 1.2 - b.vy * 0.5) caption = 'Release to land'
+  } else if (b.time < b.moveUntil) caption = b.move + (b.points ? '  +' + b.points : '')
+  else if (wall) caption = wall.side > 0 ? 'Wall ride  →' : '←  Wall ride'
+  else if (gap) {
+    if (gap.depth) caption = gap.length + ' m gap  ·  Pedal'
+    else if (gap === gaps[0]) caption = 'In air  ·  Steer to whip'
+    else if (gap === gaps[1]) caption = 'In air  ·  Brake for tabletop'
+  }
+  const label = $('#stunt')
+  const text = b.blocked ? (b.blocked > 0 ? '←  Steer back' : 'Steer back  →') : splitUntil ? '' : caption
+  if (label.textContent !== text) label.textContent = text
+  label.classList.toggle('earned', !b.blocked && b.time < b.moveUntil && b.points > 0)
+}
 function update(seconds) {
   const input = controls()
+  const style = b.style
+  const blocked = b.blocked
   const misses = b.misses
   const split = b.times.length
   carry += seconds
@@ -204,6 +248,15 @@ function update(seconds) {
     step(b, input)
     carry -= dt
     impact = Math.max(impact, b.impact)
+  }
+  if (b.blocked && !blocked) {
+    tone(86, 0.23, 0.26)
+    $('#split').textContent = ''
+    splitUntil = 0
+  }
+  if (b.style > style) {
+    tone(580, 0.055, 0.14)
+    tone(870, 0.044, 0.2, 0.08)
   }
   if (b.misses > misses) {
     scene.reset()
@@ -226,6 +279,10 @@ function update(seconds) {
     $('#split').textContent = ''
     splitUntil = 0
   }
+  map(b)
+  stuntHud()
+  const score = b.style ? b.style + ' STYLE' : ''
+  if ($('#style').textContent !== score) $('#style').textContent = score
   mix(b, true, input.brake)
   $('#timer').textContent = format(b.time)
   $('#kmh').textContent = Math.round(3.6 * b.speed)

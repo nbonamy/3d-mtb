@@ -261,6 +261,10 @@ export function mount(scene, b, idle, clock) {
   const { camera, model } = scene
   model.show(b.s)
   const { s, x, steer, compression, lean, heading } = b
+  const bank = b.bank
+  const leanAngle = lean * (1 - clamp(Math.abs(bank)))
+  const whip = b.figure === 'tabletop' ? 0 : b.trick
+  const table = b.figure === 'tabletop' ? b.trick : 0
   const slope = Math.atan((base(s + 5) - base(s - 1)) / 6)
   const grade =
     gapAt(s) || gapAt(s - 1) || b.air > 0.05
@@ -269,12 +273,22 @@ export function mount(scene, b, idle, clock) {
   const pitch =
     slope -
     clamp((b.y - base(s) - 0.8) / 3) * 0.17 -
+    clamp((b.y - base(s) - 4) / 9) * 0.22 -
     (idle ? 0.076 : 0.155) +
     clamp((grade - slope) * 0.21, -0.07, 0.08) +
     clamp(b.vy * 0.005, -0.054, 0.031)
   const vibration = idle ? Math.sin(clock * 1.6) * 0.003 : Math.sin(s * 3.1) * (0.003 + b.rough * 0.016)
-  camera.position.set(center(s) + x + lean * 0.24, b.y + 1.53 - compression * 0.69 + vibration, -s)
-  camera.rotation.set(pitch, -heading, -lean * 0.37, 'YXZ')
+  camera.position.set(
+    center(s) + x + lean * 0.24 - Math.sin(bank) * 1.07,
+    b.y + 1.53 - (1 - Math.cos(bank)) * 0.94 - compression * 0.69 + vibration,
+    -s,
+  )
+  camera.rotation.set(
+    pitch,
+    -heading + bank * 0.18,
+    -leanAngle * 0.37 + bank * 0.57 + whip * 0.075 + table * 0.15,
+    'YXZ',
+  )
   const narrow = clamp((1.58 - camera.aspect) / 0.92)
   camera.fov = 73 + narrow * 16 + (idle ? 0 : b.speed * 0.48)
   camera.updateProjectionMatrix()
@@ -284,15 +298,17 @@ export function mount(scene, b, idle, clock) {
     .clone()
     .multiply(
       pose(
-        -lean * 0.041,
-        -0.29 - 0.145 * narrow + bob,
-        -0.6 - 0.28 * narrow,
+        -lean * 0.041 + whip * 0.135 + table * 0.08,
+        -0.29 - 0.145 * narrow + bob + Math.abs(b.trick) * 0.087,
+        -0.6 - 0.28 * narrow - Math.abs(b.trick) * 0.09,
         0.22 + clamp((grade - slope) * 0.36, -0.14, 0.2),
-        0,
-        -lean * 0.31,
+        -0.64 * whip - 0.19 * table,
+        -leanAngle * 0.31 + bank * 0.39 + whip * 0.5 + table * 1.04,
       ),
     )
-  const fork = body.clone().multiply(pose(0, 0, 0, 0, -steer * 0.14 - lean * 0.12, -steer * 0.022))
+  const fork = body
+    .clone()
+    .multiply(pose(0, 0, 0, 0, -steer * 0.14 - lean * 0.12 + whip * 0.29 - table * 0.18, -steer * 0.022))
   model.updateTransform(frame, body)
   model.updateTransform(bars, fork)
   model.updateTransform(

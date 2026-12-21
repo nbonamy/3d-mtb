@@ -54,7 +54,7 @@ export function mix(b, on, braking) {
     now,
     0.035,
   )
-  rubber.frequency.setTargetAtTime(290 + v * 810, now, 0.05)
+  rubber.frequency.setTargetAtTime(290 + v * 810 - Math.abs(b.bank) * 300, now, 0.05)
   disc.gain.setTargetAtTime(braking && b.air < 0.03 ? 0.35 * v : 0, now, 0.045)
 }
 export function mute(silent) {

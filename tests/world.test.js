@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { buildWorld } from '../src/world.js'
-import { finish, gaps, deckLength, ground } from '../src/course.js'
+import { finish, gaps, walls, deckLength, ground, center } from '../src/course.js'
 
 test('course geometry stays finite and the moving draw range covers each station', () => {
   const model = buildWorld(() => {})
@@ -11,12 +11,26 @@ test('course geometry stays finite and the moving draw range covers each station
     assert.equal(attribute.count, position.count, name)
     assert.ok(attribute.array.every(Number.isFinite), name)
   }
+  for (const wall of walls) {
+    const s = (wall.start + wall.end) / 2
+    model.show(s)
+    let vertices = 0
+    for (const i of index.array.subarray(0, drawRange.count)) {
+      if (pigment.getW(i) !== 20 || -position.getZ(i) !== s) continue
+      const x = position.getX(i) - center(s)
+      if (Math.abs(x) < 1.1 || Math.abs(x) > 3.8) continue
+      assert.ok(Math.abs(position.getY(i) - ground(s, x)) < 0.0001)
+      vertices++
+    }
+    assert.ok(vertices > 0)
+  }
   for (const g of gaps) {
     model.show(g.lip - deckLength)
     const deck = new Set()
     for (const i of index.array.subarray(0, drawRange.count)) {
       if (pigment.getW(i) !== 19) continue
       const s = -position.getZ(i)
+      if (s > g.lip + g.length) continue
       assert.ok(Math.abs(position.getY(i) - ground(s, 0)) < 0.0001)
       deck.add(s)
     }
