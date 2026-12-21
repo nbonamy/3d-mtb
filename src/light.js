@@ -40,6 +40,7 @@ float lightAt(vec2 st){
   return textureLod(uShade,st,0.).r;
 }
 bool shadeSurface(float id,vec3 p,vec3 n,vec3 eye,vec3 tint,vec2 uv,out vec3 rgb){
+  if(id==22.){ rgb=tint; return true; }
   float dist=length(cameraPosition-p);
   vec2 st=lightUV(p);
   float daylight=smoothstep(.18,.95,lightAt(st));

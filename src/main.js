@@ -6,6 +6,8 @@ import { rider, step, dt } from './ride.js'
 import { minimap } from './minimap.js'
 import { distance, finish, base, walls, gaps, splits } from './course.js'
 import { mix, mute, tone, unlock } from './audio.js'
+import { recorder } from './ghost.js'
+import { records } from './records.js'
 
 const $ = (selector) => document.querySelector(selector)
 const body = document.body
@@ -19,6 +21,8 @@ let b = rider(),
   carry = 0,
   splitUntil = 0
 const map = minimap($('#map'))
+const arcade = records()
+let tape
 for (const s of splits.slice(0, -1)) {
   const mark = document.createElement('i')
   mark.style.left = (s / finish) * 100 + '%'
@@ -54,6 +58,8 @@ function begin(restart = false) {
   mute(silent)
   if (state !== 'pause' || restart) {
     b = rider()
+    tape = recorder()
+    arcade.reset()
     carry = splitUntil = 0
     $('#split').textContent = ''
     $('#results').replaceChildren()
@@ -80,6 +86,7 @@ function pause() {
 
 function finishRun() {
   mode('finish')
+  arcade.finish(b, tape.ghost)
   const record = !best.length || b.time < best.at(-1)
   if (record) {
     best = b.times.slice()
@@ -113,7 +120,9 @@ $('#sound').onclick = () => {
   mute(silent)
 }
 addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.matches('button')) return
+  if (arcade.open) return
+  if (e.key === 'Enter' && e.target.matches('button,a')) return
+  if (e.code === 'Space' && e.target.matches('#saveRun,#records')) return
   if (e.metaKey || e.ctrlKey || e.altKey) return
   const k = e.code
   if (k.startsWith('Arrow') || k === 'Space') e.preventDefault()
@@ -185,7 +194,7 @@ async function boot() {
     rendering: {
       basicSky: true,
       materials: { shader, types: { cutout: 10 } },
-      sections: { nonCasters: [18] },
+      sections: { nonCasters: [18, 22] },
       shadow: { size: 2048, distance: 76, near: 0.1, far: 155 },
       motionBlur: 0.27,
       temporal: false,
@@ -213,6 +222,7 @@ function resize() {
 }
 function draw() {
   mount(scene, b, state === 'gate', b.time)
+  scene.model.ghost(arcade.rival?.at, b.time * 1000)
   scene.setShadowCenter(scene.camera.position.x, b.y, -b.s - 12)
   scene.render(b.time)
 }
@@ -247,6 +257,7 @@ function update(seconds) {
   let impact = 0
   while (carry >= dt && !b.done) {
     step(b, input)
+    tape.sample(b)
     carry -= dt
     impact = Math.max(impact, b.impact)
   }
@@ -280,7 +291,18 @@ function update(seconds) {
     $('#split').textContent = ''
     splitUntil = 0
   }
-  map(b)
+  const rival = arcade.rival
+  const ghost = rival?.at(b.time * 1000)
+  if (rival) {
+    const gap = ghost ? Math.round(ghost.s - b.s) : 0
+    const label = !ghost
+      ? 'finished'
+      : gap === 0
+        ? 'level'
+        : Math.abs(gap) + (gap > 0 ? ' m ahead' : ' m behind')
+    $('#ghostGap').textContent = rival.name + ' · ' + label
+  }
+  map(b, ghost)
   stuntHud()
   const score = b.style ? b.style + ' STYLE' : ''
   if ($('#style').textContent !== score) $('#style').textContent = score

@@ -23,6 +23,7 @@ import {
   forks,
 } from './course.js'
 import { bicycle } from './bike.js'
+import { ghostTrail } from './ghost.js'
 
 const white = [1, 1, 1],
   orange = [1, 0.106, 0.007],
@@ -587,10 +588,12 @@ export function buildWorld(cast) {
   const g = model.geometry
   const strips = []
   for (let s = -step; s < finish + 64; s += step) strips.push(strip(s, cast))
-  const count = g.attributes.position.count + strips.reduce((n, b) => n + b.position.length / 3, 0)
-  const bike = g.index.array
-  let offset = g.attributes.position.count
-  for (const b of strips) {
+  const trail = ghostTrail()
+  const parts = [trail, ...strips]
+  const start = g.attributes.position.count
+  const count = start + parts.reduce((n, b) => n + b.position.length / 3, 0)
+  let offset = start
+  for (const b of parts) {
     b.indices = Uint32Array.from(b.indices, (i) => i + offset)
     offset += b.position.length / 3
   }
@@ -599,7 +602,7 @@ export function buildWorld(cast) {
     const combined = new Float32Array(count * attr.itemSize)
     combined.set(attr.array)
     let i = attr.array.length
-    for (const b of strips)
+    for (const b of parts)
       if (b[name]) {
         combined.set(b[name], i)
         i += b[name].length
@@ -614,20 +617,23 @@ export function buildWorld(cast) {
   g.setAttribute('lm', new BufferAttribute(lm, 2))
   g.deleteAttribute('edge')
   const span = 9
-  const buffer = new Uint32Array(bike.length + span * Math.max(...strips.map((b) => b.indices.length)))
-  buffer.set(bike)
+  const fixed = g.index.array.length + trail.indices.length
+  const buffer = new Uint32Array(fixed + span * Math.max(...strips.map((b) => b.indices.length)))
+  buffer.set(g.index.array)
+  buffer.set(trail.indices, g.index.array.length)
   g.setIndex(new BufferAttribute(buffer, 1))
+  model.ghost = (at, ms) => trail.update(g.attributes.position, start, at, ms)
   let first = -1
   model.show = (s) => {
     const i = Math.floor(s / step)
     if (i === first) return
     first = i
-    let j = bike.length
+    let j = fixed
     for (const b of strips.slice(i, i + span)) {
       buffer.set(b.indices, j)
       j += b.indices.length
     }
-    g.index.addUpdateRange(bike.length, j - bike.length)
+    g.index.addUpdateRange(fixed, j - fixed)
     g.index.needsUpdate = true
     g.setDrawRange(0, j)
   }

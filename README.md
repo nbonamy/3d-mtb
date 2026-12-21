@@ -10,6 +10,10 @@ The minimap shows the trail ahead. Turquoise lines mark the two wall rides. Stee
 
 Throw a trick after leaving a wooden ramp and release before landing. A sideways landing scrubs speed. Wall rides and clean tricks earn style points. Your best score and fastest time are saved separately in this browser.
 
+Choose **Save run** at the finish to publish your three initials, time, splits, style and ghost. Skip it to keep your ride private. Open **Records** to switch between Time and Style or compare Mine with All-time. Mine follows this browser, even if you change initials.
+
+On the time board, choose **Race ghost** to follow a turquoise trail and minimap marker. Ghosts never collide with your bike. Remove one in Records. Pause and choose **Back to game selection** to leave the course.
+
 ## Play locally
 
 Use Node.js 22.12 or newer and a WebGL 2 browser.
@@ -37,5 +41,7 @@ Open [the start gate](http://127.0.0.1:5199/). For shared engine development, se
 ## Checks
 
 Run `npm test` for physics and camera tests. Run `npm run build` and `npm run preview`, then `node tests/play.mjs` in another terminal with Playwright Chromium installed. The browser check rides the course on desktop and in touch emulation, reports frame timings and saves screenshots in `.check/screens`.
+
+The local Vite servers proxy arcade requests to the shared server at `http://127.0.0.1:8787`. With that server running, use `ARCADE_TEST=1 node tests/play.mjs` to test local submissions, retry, ghost playback and game selection. Ordinary play checks never submit scores.
 
 The mountain panorama, forest atlas and surface textures are original AI-generated artwork. Barlow and Barlow Condensed are distributed under the licenses in `public/fonts`.

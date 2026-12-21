@@ -14,7 +14,15 @@
     <canvas></canvas>
     <div id="wash"></div>
     <div id="load">RIFT<small>Preparing Copper Ridge</small></div>
+    <a id="back" href="/3d-games/"><span aria-hidden="true">←</span> Back to game selection</a>
     <nav>
+      <button id="saveRun">Save run</button>
+      <button id="records" aria-label="Records">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 4h12v5a6 6 0 0 1-12 0zM6 6H2q0 7 5 7m11-7h4q0 7-5 7M12 15v5m-4 0h8" />
+        </svg>
+        <span>Records</span>
+      </button>
       <button id="restart" aria-label="Restart (R)">
         <svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" /></svg>
       </button>
@@ -30,7 +38,10 @@
       </button>
     </nav>
     <section id="hud">
-      <div class="readout"><span id="timer"></span><small id="best"></small><small id="style"></small></div>
+      <div class="readout">
+        <span id="timer"></span><small id="best"></small><small id="style"></small
+        ><small id="ghostGap"></small>
+      </div>
       <canvas id="map" aria-label="Trail ahead"></canvas>
       <div id="stunt"></div>
       <div id="progress">
@@ -57,12 +68,53 @@
         <span><kbd>R</kbd> Restart</span>
       </div>
       <div id="action">
+        <small id="opponent"></small>
         <small id="record"></small>
         <button id="start">
           <span>Drop in</span><svg viewBox="0 0 24 24"><path d="m5 6 6 6-6 6m8-12 6 6-6 6" /></svg>
         </button>
       </div>
     </section>
+    <dialog id="arcade" aria-labelledby="boardTitle">
+      <header>
+        <div>
+          <small>Copper Ridge</small>
+          <h2 id="boardTitle">Records</h2>
+        </div>
+        <button id="closeBoard" aria-label="Close records" autofocus>×</button>
+      </header>
+      <form id="submitRun" hidden>
+        <label for="initials">Initials</label>
+        <input
+          id="initials"
+          required
+          pattern="[A-Za-z0-9]{3}"
+          maxlength="3"
+          placeholder="AAA"
+          autocapitalize="characters"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="publish">Save run</button>
+        <button id="skip" type="button">Skip</button>
+        <p>Saving makes your initials, time, style and ghost public.</p>
+      </form>
+      <p id="saveStatus" role="status"></p>
+      <div id="rival" hidden><span></span><button id="removeGhost">Remove ghost</button></div>
+      <div id="filters">
+        <div role="group" aria-label="Score">
+          <button data-metric="time" aria-pressed="true">Time</button>
+          <button data-metric="points" aria-pressed="false">Style</button>
+        </div>
+        <div role="group" aria-label="Show">
+          <button data-scope="all" aria-pressed="true">All-time</button>
+          <button data-scope="mine" aria-pressed="false">Mine</button>
+        </div>
+      </div>
+      <p id="boardStatus" role="status"></p>
+      <button id="retry" hidden>Retry</button>
+      <ol id="standings"></ol>
+    </dialog>
     <div id="touch">
       <div id="turn">
         <button aria-label="Left" data-key="ArrowLeft">‹</button

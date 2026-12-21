@@ -65,9 +65,18 @@ export function minimap(canvas) {
   }
   const ctx = canvas.getContext('2d')
   ctx.scale(2, 2)
-  return (b) => {
+  return (b, ghost) => {
     ctx.clearRect(0, 0, w, h)
     ctx.drawImage(route, 0, (y(b.s) - anchor) * 2, w * 2, h * 2, 0, 0, w, h)
+    if (ghost) {
+      ctx.beginPath()
+      ctx.arc(x(ghost.s) + ghost.x * 3, anchor + 2 * (b.s - ghost.s), 6, 0, Math.PI * 2)
+      ctx.lineWidth = 3
+      ctx.strokeStyle = ink
+      ctx.stroke()
+      ctx.fillStyle = '#55fff0'
+      ctx.fill()
+    }
     ctx.save()
     ctx.translate(x(b.s) + b.x * 3, anchor)
     ctx.rotate(b.heading)

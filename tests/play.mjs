@@ -1,4 +1,5 @@
 // Run against npm run preview after a production build.
+import { testArcade, testBack } from './arcade.mjs'
 import { finish } from '../src/course.js'
 import { rider } from '../src/ride.js'
 import { rideLine } from './line.js'
@@ -222,9 +223,12 @@ async function run(touch) {
   assert.equal(stats.splits.length, 4)
   assert.ok(stats.style >= 500)
   assert.equal(await page.locator('#results span').count(), 3)
+  const arcade = process.env.ARCADE_TEST === '1'
+  if (arcade) await testArcade(page, touch, click, snap, stats)
   await page.reload()
   await page.waitForSelector('#start')
   assert.match(await page.locator('#record').innerText(), /best/i)
+  if (arcade) await testBack(page, touch, click)
   assert.deepEqual(errors, [])
   await page.close()
 }
