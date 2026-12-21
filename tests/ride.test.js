@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { rider, step, dt } from '../src/ride.js'
 import { controls, rideLine } from './line.js'
-import { finish, splits, ground, fork, center } from '../src/course.js'
+import { finish, splits, ground, fork, center, tangent } from '../src/course.js'
 
 function run(b, seconds, controls = {}) {
   for (let i = 0; i < seconds / dt && !b.done; i++) step(b, controls)
@@ -113,5 +113,56 @@ test('coasting or pedalling straight runs wide at the first corner and stays the
     assert.equal(b.times.length, 0)
     run(b, 0.6, { turn: 1 })
     assert.ok(b.heading > 0 && b.s > stop)
+  }
+})
+
+function rollingEntry(s, speed) {
+  const y = ground(s, 0)
+  const heading = Math.atan(tangent(s))
+  const vy = (ground(s + 1, 0) - y) * speed * Math.cos(heading)
+  return { ...rider(), s, speed, heading, y, vy }
+}
+
+test('a short drift saves a fast entry into the first tight switchback', () => {
+  function corner(drift) {
+    const b = rollingEntry(357, 17)
+    run(b, 0.65, { turn: -1, drift })
+    run(b, 0.2, { turn: -1 })
+    return run(b, 0.15)
+  }
+  assert.equal(corner(false).blocked, 1)
+  const exit = corner(true)
+  assert.ok(exit.s > 371 && Math.abs(exit.x) < 1)
+  assert.ok(exit.speed > 15 && !exit.blocked)
+})
+
+test('a drift turns tighter on either side, sheds speed and releases cleanly', () => {
+  for (const turn of [-1, 1]) {
+    const entry = rollingEntry(970, 16)
+    const normal = run({ ...entry }, 0.4, { turn })
+    const drift = run({ ...entry }, 0.4, { turn, drift: true })
+    assert.ok(drift.heading * turn > normal.heading * turn * 1.5)
+    assert.ok((drift.x - normal.x) * turn > 0.35)
+    assert.ok(drift.slide * turn > 0.8)
+    assert.ok(drift.speed < normal.speed - 1 && drift.speed > normal.speed - 4)
+    run(drift, 0.35)
+    assert.equal(drift.blocked, 0)
+    assert.equal(drift.slide, 0)
+    const exit = drift.heading
+    run(drift, 0.1, { drift: true })
+    assert.equal(drift.heading, exit)
+  }
+})
+
+test('drift alone never steers or brakes and cannot change a jump or wall ride', () => {
+  const straight = run(rider(), 5, { drift: true, pedal: true })
+  assert.deepEqual(straight, run(rider(), 5, { pedal: true }))
+  for (const state of [
+    { s: 48, x: 2.5 },
+    { s: 1000, x: 0, flight: 0.5, air: 25 },
+  ]) {
+    const { s, x } = state
+    const entry = { ...rider(), ...state, y: ground(s, x) + (state.air || 0), speed: 13 }
+    assert.deepEqual(run({ ...entry }, 0.1, { turn: -1, drift: true }), run({ ...entry }, 0.1, { turn: -1 }))
   }
 })

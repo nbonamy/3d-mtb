@@ -3,7 +3,10 @@
 import { step } from '../src/ride.js'
 import { bend, center, fork, gaps, smooth, walls } from '../src/course.js'
 
-export function controls(b, { side = -1, brake = true, wallLine = 3.1, tricks = true, rocks = true } = {}) {
+export function controls(
+  b,
+  { side = -1, brake = true, wallLine = 3.1, tricks = true, rocks = true, drift = false } = {},
+) {
   const { s, speed, heading, x } = b
   if (b.blocked) return { turn: -b.blocked }
   if (b.flight) return { turn: tricks && s > 210 && s < 216 ? 1 : 0, brake: tricks && s > 996 && s < 1028 }
@@ -22,6 +25,8 @@ export function controls(b, { side = -1, brake = true, wallLine = 3.1, tricks = 
       ((center(gap.lip + gap.length + 5) - center(gap.lip)) * (t - gap.lip)) / (gap.length + 5)
   const diff = Math.atan((goal - center(s) - x) / d) - heading
   const turn = Math.abs(diff) > 0.043 ? Math.sign(diff) : 0
+  // Use the rear brake through the first set of switchbacks.
+  if (drift && s > 350 && s < 435 && turn * bend(s + 3) > 0.06) return { turn, drift: true }
   const slow = brake && Math.max(...[3, 7, 11].map((a) => Math.abs(bend(s + a)))) * speed * speed > 10 && !gap
   return { turn, pedal: !slow, brake: slow }
 }

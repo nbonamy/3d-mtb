@@ -47,14 +47,15 @@ export function mix(b, on, braking) {
   if (!context) return
   const now = context.currentTime
   const v = on ? b.speed / 19 : 0
+  const skid = Math.abs(b.slide)
   wind.frequency.setTargetAtTime(175 + v * 720, now, 0.08)
   wind.gain.setTargetAtTime(0.48 * v * v, now, 0.07)
   rubber.gain.setTargetAtTime(
-    b.air > 0.03 ? 0 : v * (0.11 + 0.18 * b.rough + Math.random() * 0.054),
+    b.air > 0.03 ? 0 : v * (0.11 + 0.18 * b.rough + 0.44 * skid + Math.random() * 0.054),
     now,
     0.035,
   )
-  rubber.frequency.setTargetAtTime(290 + v * 810 - Math.abs(b.bank) * 300, now, 0.05)
+  rubber.frequency.setTargetAtTime(290 + v * 810 - Math.abs(b.bank) * 300 + 850 * skid, now, 0.05)
   disc.gain.setTargetAtTime(braking && b.air < 0.03 ? 0.35 * v : 0, now, 0.045)
 }
 export function mute(silent) {

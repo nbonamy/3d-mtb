@@ -53,6 +53,7 @@
         <span><kbd>←</kbd><kbd>→</kbd> Steer</span>
         <span><kbd>↑</kbd> Pedal</span>
         <span><kbd>↓</kbd> Brake</span>
+        <span><kbd>Shift</kbd> Drift</span>
         <span><kbd>R</kbd> Restart</span>
       </div>
       <div id="action">
@@ -67,7 +68,11 @@
         <button aria-label="Left" data-key="ArrowLeft">‹</button
         ><button aria-label="Right" data-key="ArrowRight">›</button>
       </div>
-      <div><button data-key="ArrowDown">Brake</button><button data-key="ArrowUp">Pedal</button></div>
+      <div id="pedals">
+        <button data-key="ArrowDown">Brake</button>
+        <button data-key="ArrowUp">Pedal</button>
+        <button data-key="ShiftLeft">Drift</button>
+      </div>
     </div>
     <script type="module" src="./src/main.js"></script>
   </body>

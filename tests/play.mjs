@@ -48,11 +48,12 @@ async function run(touch) {
   await click('#sound')
   await click('#start')
   await page.waitForFunction(() => Number(document.querySelector('#kmh').innerText) > 20)
+  const code = (key) => (key.startsWith('Shift') ? key : 'Arrow' + key)
   let hold, release, input
   if (touch) {
     const cdp = await page.context().newCDPSession(page)
     async function point(key, id) {
-      const { x, y, width, height } = await page.locator('[data-key=Arrow' + key + ']').boundingBox()
+      const { x, y, width, height } = await page.locator('[data-key=' + code(key) + ']').boundingBox()
       return { x: x + width / 2, y: y + height / 2, id }
     }
     const a = await point('Right', 1),
@@ -75,7 +76,7 @@ async function run(touch) {
     await snap('portrait')
     await page.setViewportSize(viewport)
     const points = {}
-    for (const dir of ['Left', 'Right', 'Up', 'Down'])
+    for (const dir of ['Left', 'Right', 'Up', 'Down', 'ShiftLeft'])
       points[dir] = await point(dir, Object.keys(points).length + 1)
     input = async (keys, last) => {
       if (last.length) await release()
@@ -87,8 +88,8 @@ async function run(touch) {
     }
     await click('#pause')
   } else {
-    hold = (key) => page.keyboard.down('Arrow' + key)
-    release = (key) => page.keyboard.up('Arrow' + key)
+    hold = (key) => page.keyboard.down(code(key))
+    release = (key) => page.keyboard.up(code(key))
     input = async (keys, last) => {
       for (const k of last) if (!keys.includes(k)) await release(k)
       for (const k of keys) if (!last.includes(k)) await hold(k)
@@ -150,6 +151,7 @@ async function run(touch) {
     ramp: 197,
     whip: 214,
     choice: 276,
+    drift: 366,
     woods: 410,
     descent: 688,
     rocks: 889,
@@ -159,19 +161,20 @@ async function run(touch) {
     runout: 1062,
   })
   const frames = []
-  rideLine(rider(), { rocks: !touch }, ({ s }, keys) => {
+  rideLine(rider(), { rocks: !touch, drift: true }, ({ s }, keys) => {
     frames.push({ s, keys })
   })
   let last = [],
     missed = false
   for (const {
     s,
-    keys: { turn, pedal, brake },
+    keys: { turn, pedal, brake, drift },
   } of frames) {
     const keys = []
     if (turn) keys.push(turn > 0 ? 'Right' : 'Left')
     if (pedal) keys.push('Up')
     if (brake) keys.push('Down')
+    if (drift) keys.push(touch || turn < 0 ? 'ShiftLeft' : 'ShiftRight')
     if (keys.join() !== last.join()) await input(keys, last)
     last = keys
     const [progress, split] = await page.evaluate(async () => {
@@ -187,6 +190,8 @@ async function run(touch) {
     if (shots.length && s >= shots[0][1]) {
       const [name] = shots.shift()
       await snap(name)
+      if (name === 'drift') assert.equal(await page.locator('#speed.drifting').count(), 1)
+      if (name === 'descent') assert.equal(await page.locator('#speed.drifting').count(), 0)
       if (name === 'bend') assert.match(await page.locator('#style').textContent(), /STYLE/)
       if (name === 'whip' || name === 'flight')
         assert.match(await page.locator('#stunt').innerText(), name === 'whip' ? /whip/i : /tabletop/i)

@@ -260,7 +260,7 @@ const pose = (x, y, z, rx, ry, rz) =>
 export function mount(scene, b, idle, clock) {
   const { camera, model } = scene
   model.show(b.s)
-  const { s, x, steer, compression, lean, heading } = b
+  const { s, x, steer, compression, lean, heading, slide } = b
   const bank = b.bank
   const leanAngle = lean * (1 - clamp(Math.abs(bank)))
   const whip = b.figure === 'tabletop' ? 0 : b.trick
@@ -298,17 +298,27 @@ export function mount(scene, b, idle, clock) {
     .clone()
     .multiply(
       pose(
-        -lean * 0.041 + whip * 0.135 + table * 0.08,
+        -lean * 0.041 + slide * 0.064 + whip * 0.135 + table * 0.08,
         -0.29 - 0.145 * narrow + bob + Math.abs(b.trick) * 0.087,
         -0.6 - 0.28 * narrow - Math.abs(b.trick) * 0.09,
         0.22 + clamp((grade - slope) * 0.36, -0.14, 0.2),
-        -0.64 * whip - 0.19 * table,
-        -leanAngle * 0.31 + bank * 0.39 + whip * 0.5 + table * 1.04,
+        -0.64 * whip - 0.19 * table - slide * 0.28,
+        -leanAngle * 0.31 + bank * 0.39 + whip * 0.5 + table * 1.04 - slide * 0.14,
       ),
     )
+  // Countersteer the front wheel as the rear swings out beneath the rider.
   const fork = body
     .clone()
-    .multiply(pose(0, 0, 0, 0, -steer * 0.14 - lean * 0.12 + whip * 0.29 - table * 0.18, -steer * 0.022))
+    .multiply(
+      pose(
+        0,
+        0,
+        0,
+        0,
+        -steer * 0.14 - lean * 0.12 + slide * 0.36 + whip * 0.29 - table * 0.18,
+        -steer * 0.022,
+      ),
+    )
   model.updateTransform(frame, body)
   model.updateTransform(bars, fork)
   model.updateTransform(

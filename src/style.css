@@ -191,6 +191,8 @@ h1 {
 }
 kbd {
   font: inherit;
+  padding: 0 4px;
+  box-sizing: border-box;
   border: 1px solid #ffffff78;
   border-radius: 5px;
   line-height: 24px;
@@ -270,6 +272,17 @@ kbd:last-of-type {
 #kmh {
   font-size: clamp(54px, 7vw, 100px);
   margin-right: 0.08em;
+}
+#speed.drifting::before {
+  content: 'DRIFT';
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%) skewX(-7deg);
+  padding: 2px 8px;
+  background: var(--accent);
+  font: italic 800 clamp(14px, 1.4vw, 20px) Ridge;
+  text-shadow: none;
 }
 #progress {
   position: absolute;
@@ -382,8 +395,8 @@ kbd:last-of-type {
     bottom: max(20px, env(safe-area-inset-bottom));
   }
   #touch button {
-    width: clamp(64px, 10vw, 90px);
-    height: clamp(64px, 10vw, 90px);
+    width: min(17vw, clamp(64px, 10vw, 90px));
+    aspect-ratio: 1;
     background: #0a172b88;
     border: 1px solid #fffa;
     font-size: 15px;
@@ -391,6 +404,14 @@ kbd:last-of-type {
   }
   #touch #turn button {
     font: 38px/1 Arial;
+  }
+  #pedals {
+    position: relative;
+  }
+  #pedals [data-key='ShiftLeft'] {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    right: 25%;
   }
   #touch button.held {
     background: var(--accent);

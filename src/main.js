@@ -166,6 +166,7 @@ function controls() {
   }
   return {
     turn: Number(pressed('ArrowRight', 'KeyD')) - Number(pressed('ArrowLeft', 'KeyA')),
+    drift: pressed('ShiftLeft', 'ShiftRight'),
     brake: pressed('ArrowDown', 'KeyS') || keys.has('Space'),
     pedal: pressed('ArrowUp', 'KeyW'),
   }
@@ -286,6 +287,7 @@ function update(seconds) {
   mix(b, true, input.brake)
   $('#timer').textContent = format(b.time)
   $('#kmh').textContent = Math.round(3.6 * b.speed)
+  $('#speed').classList.toggle('drifting', Math.abs(b.slide) > 0.25)
   $('#track').style.setProperty('--dist', (b.s / finish) * 100 + '%')
   if (b.done) finishRun()
 }

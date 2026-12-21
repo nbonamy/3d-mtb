@@ -4,6 +4,8 @@ Ride Copper Ridge, a 1.22 km downhill time trial with 266 m of descent. Choose a
 
 Steer through each bend. Release to straighten the bars and keep your heading. If you hit the brush, hold the indicated direction to turn back onto the trail. The clock keeps running.
 
+For tight turns, briefly hold Shift while steering at speed on dirt. The rear wheel slides out and scrubs speed. Release Shift as you line up the exit.
+
 The minimap shows the trail ahead. Turquoise lines mark the two wall rides. Steer onto the boards at speed, turn through the bend and aim back at the dirt on the exit. Orange chevrons mark jumps.
 
 Throw a trick after leaving a wooden ramp and release before landing. A sideways landing scrubs speed. Wall rides and clean tricks earn style points. Your best score and fastest time are saved separately in this browser.
@@ -25,6 +27,7 @@ Open [the start gate](http://127.0.0.1:5199/). For shared engine development, se
 | Steer | ← → or A D | Hold either arrow |
 | Pedal | ↑ or W | Hold Pedal |
 | Brake | ↓, S or Space | Hold Brake |
+| Drift | Shift + steer | Hold Drift while steering |
 | Whip in midair | Hold ← or → | Hold either arrow |
 | Tabletop in midair | Hold ↓ or Space | Hold Brake |
 | Pause | Esc | Pause |
