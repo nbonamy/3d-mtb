@@ -131,6 +131,7 @@ $('#sound').onclick = () => {
 }
 addEventListener('keydown', (e) => {
   if (arcade.open) return
+  if (e.target.matches('#resolution input') && (e.code.startsWith('Arrow') || e.code === 'Space')) return
   if (e.key === 'Enter' && e.target.matches('button,a')) return
   if (e.code === 'Space' && e.target.matches('#saveRun,#records')) return
   if (e.metaKey || e.ctrlKey || e.altKey) return
@@ -193,7 +194,10 @@ function controls() {
 
 async function boot() {
   await document.fonts.load('italic 800 106px Ridge')
-  const engine = createEngine($('body > canvas'), { mode: touch ? 'basic' : 'auto' })
+  const engine = createEngine($('body > canvas'), {
+    mode: touch ? 'basic' : 'auto',
+    resolutionKey: 'rift.resolution',
+  })
   const { cast, shader, cutout } = await sunlight()
   scene = await engine.load({
     build: () => buildWorld(cast),
@@ -214,19 +218,22 @@ async function boot() {
       camera: { near: 0.05, far: 113 },
     },
   })
+  const resolution = $('#resolution')
+  const selected = resolution.querySelector(`input[value="${engine.getResolution().mode}"]`)
+  if (selected) selected.checked = true
+  resolution.onchange = ({ target }) => {
+    engine.setResolution(target.value === 'auto' ? 'auto' : Number(target.value))
+    draw()
+  }
   mode('gate')
   resize()
   addEventListener('resize', resize)
   requestAnimationFrame(loop)
 }
 let scene
-const budget = touch ? 780000 : 2150000
-let quality = 1,
-  frames = 0,
-  elapsed = 0
+const display = { maxDpr: 2, maxPixels: touch ? 780000 : 2150000 }
 function resize() {
-  const ratio = Math.min(devicePixelRatio, Math.sqrt(budget / (innerWidth * innerHeight))) * quality
-  scene.resize(innerWidth, innerHeight, ratio)
+  scene.resize(innerWidth, innerHeight, display)
   scene.reset()
   draw()
 }
@@ -234,7 +241,7 @@ function draw() {
   mount(scene, b, state === 'gate', b.time)
   scene.model.ghost(arcade.rival?.at, b.time * 1000)
   scene.setShadowCenter(scene.camera.position.x, b.y, -b.s - 12)
-  scene.render(b.time)
+  scene.render(b.time, false, state === 'ride')
 }
 function stuntHud() {
   const wall = walls.find((w) => b.s > w.start - 18 && b.s < w.start + 4)
@@ -328,14 +335,6 @@ function loop(now) {
   if (state === 'ride') {
     const seconds = previous ? Math.max(0, (now - previous) / 1000) : 0
     previous = now
-    elapsed += seconds
-    if (++frames === 72) {
-      if (elapsed > 72 / (touch ? 38 : 46) && quality > 0.7) {
-        quality *= 0.83
-        resize()
-      }
-      elapsed = frames = 0
-    }
     update(Math.min(seconds, 0.25))
     draw()
   }

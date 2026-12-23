@@ -6,6 +6,8 @@ Steer through each bend. Release to straighten the bars and keep your heading. I
 
 For tight turns, briefly hold Shift while steering at speed on dirt. The rear wheel slides out and scrubs speed. Release Shift as you line up the exit.
 
+Pause to change **3D resolution**. Auto adjusts detail as you ride. Choose 100%, 85%, 70% or 50% to lock it. The timer, map and controls stay sharp at every setting.
+
 The minimap shows the trail ahead. Turquoise lines mark the two wall rides. Steer onto the boards at speed, turn through the bend and aim back at the dirt on the exit. Orange chevrons mark jumps.
 
 Throw a trick after leaving a wooden ramp and release before landing. A sideways landing scrubs speed. Wall rides and clean tricks earn style points.
