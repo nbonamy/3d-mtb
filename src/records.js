@@ -14,7 +14,7 @@ let client,
 function connect() {
   if (!client) {
     // A failed module import can be cached for the lifetime of the tab.
-    const url = '/3d-games/api/client.js' + (attempts ? '?retry=' + attempts : '')
+    const url = '/api/client.js' + (attempts ? '?retry=' + attempts : '')
     client = import(/* @vite-ignore */ url)
       .then((module) => module.arcade('rift'))
       .catch((error) => {
@@ -37,7 +37,7 @@ export function records(saveBest) {
     rival,
     request = 0
   const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
-  if (local) $('#back').href = 'http://127.0.0.1:8787/3d-games/'
+  if (local) $('#back').href = 'http://127.0.0.1:8787/'
 
   function select(ghost) {
     rival = ghost

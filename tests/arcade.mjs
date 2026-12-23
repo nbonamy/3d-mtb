@@ -7,7 +7,7 @@ export async function testArcade(page, touch, click, snap, stats) {
   const name = touch ? 'T7P' : 'R1D'
   const posts = []
   let failOnce = !touch
-  await page.route('**/3d-games/api/v1.php?**', (route) => {
+  await page.route(`${url.origin}/api/v1?**`, (route) => {
     const req = route.request()
     assert.equal(new URL(req.url()).origin, url.origin)
     if (new URL(req.url()).searchParams.get('action') === 'submit') {
@@ -74,7 +74,7 @@ export async function testArcade(page, touch, click, snap, stats) {
   await page.waitForSelector('#standings .mine button')
   if (!touch) {
     await page.route(
-      '**/v1.php?action=ghost*',
+      `${url.origin}/api/v1?action=ghost*`,
       (route) =>
         route.fulfill({
           json: {
@@ -121,7 +121,7 @@ export async function testArcade(page, touch, click, snap, stats) {
 export async function testBack(page, touch, click) {
   // The API module is lazy. A failed import must allow retry, play and local PB access.
   await page.route(
-    '**/3d-games/api/client.js',
+    new URL('/api/client.js', page.url()).href,
     (route) =>
       route.fulfill({
         contentType: 'text/javascript',
@@ -154,6 +154,6 @@ export async function testBack(page, touch, click) {
     await page.locator('#back').focus()
     await page.keyboard.press('Enter')
   }
-  await page.waitForURL('http://127.0.0.1:8787/3d-games/')
+  await page.waitForURL('http://127.0.0.1:8787/')
   assert.match(await page.title(), /3D Games/)
 }

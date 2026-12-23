@@ -15,7 +15,7 @@ try {
   await page.route('**/src/main.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: '' }))
   let delayName = false,
     offline = false
-  await page.route('**/3d-games/api/client.js*', async (route) => {
+  await page.route('http://rift.test/api/client.js*', async (route) => {
     if (offline) return route.abort()
     if (delayName) await new Promise((resolve) => setTimeout(resolve, 300))
     await route.fulfill({
