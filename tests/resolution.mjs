@@ -8,6 +8,11 @@ const browser = process.env.BROWSER === 'webkit' ? await webkit.launch() : await
 async function check(touch) {
   const viewport = touch ? { width: 852, height: 393 } : { width: 1440, height: 900 }
   const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch, deviceScaleFactor: 2 })
+  // The game must work with an unavailable analytics module. Never report test rides.
+  await page.route('**/api/analytics', (route) => route.abort())
+  await page.route('**/api/analytics.js', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("Analytics offline")' }),
+  )
   const errors = []
   page.on('pageerror', (err) => errors.push(err.message))
   page.on('console', (m) => {

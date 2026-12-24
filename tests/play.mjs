@@ -21,6 +21,30 @@ async function run(touch) {
     deviceScaleFactor: touch ? 2 : 1,
   })
   const errors = []
+  // Keep automated rides out of analytics, including release checks against the live game.
+  const moduleReady = Promise.withResolvers()
+  await page.route('**/api/analytics', (route) => route.abort())
+  await page.route('**/api/analytics.js', async (route) => {
+    await moduleReady.promise
+    await route.fulfill({
+      contentType: 'text/javascript',
+      body: `
+        window.rideEvents = []
+        export function analytics(game) {
+          const events = window.rideEvents
+          events.push(game)
+          return {
+            start: options => events.push(options),
+            pause: () => events.push('pause'),
+            resume: () => events.push('resume'),
+            finish: () => events.push('finish'),
+            quit: () => events.push('quit'),
+          }
+        }`,
+    })
+  })
+  const events = () => page.evaluate(() => window.rideEvents)
+  const attempt = { mode: 'trail', multiplayer: false }
   let submissions = 0
   page.on('request', (req) => {
     if (new URL(req.url()).searchParams.get('action') === 'submit') submissions++
@@ -45,7 +69,7 @@ async function run(touch) {
         frame(() => resolve())
       })
   })
-  await page.goto(url)
+  await page.goto(url, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#start')
   const back = page.getByRole('link', { name: 'Back to game selection' })
   assert.ok(await back.isVisible())
@@ -116,6 +140,10 @@ async function run(touch) {
     await page.keyboard.press('Escape')
   }
   await page.waitForSelector('[data-state=pause] #start')
+  // Play and pause before the module arrives, then verify both calls arrived in order.
+  moduleReady.resolve()
+  await page.waitForFunction(() => window.rideEvents?.length >= 3)
+  assert.deepEqual(await events(), ['rift', attempt, 'pause'])
   const paused = await page.locator('#timer').textContent()
   await page.waitForTimeout(280)
   assert.equal(await page.locator('#timer').textContent(), paused)
@@ -217,6 +245,8 @@ async function run(touch) {
   assert.equal(missed, touch)
   await page.waitForSelector('[data-state=finish] #results')
   await page.waitForSelector('#victory')
+  const completed = ['rift', attempt, 'pause', 'resume', attempt, attempt, 'finish']
+  assert.deepEqual(await events(), completed)
   assert.equal(await page.locator('#initials').evaluate((el) => el === document.activeElement), true)
   await page.keyboard.press('Backquote')
   assert.equal(await fps.count(), 0)
@@ -244,21 +274,35 @@ async function run(touch) {
   assert.equal(await page.locator('#results span').count(), 3)
   assert.equal(submissions, 0)
   const arcade = process.env.ARCADE_TEST === '1'
-  if (arcade) await testArcade(page, touch, click, snap, expected)
-  else {
+  if (arcade) {
+    await testArcade(page, touch, click, snap, expected)
+    assert.deepEqual(await events(), [...completed, attempt, 'pause'])
+  } else {
     await click('#skip')
+    assert.deepEqual(await events(), completed)
     assert.equal(await page.locator('#saveRun').isVisible(), false)
     assert.equal(await page.evaluate(() => localStorage.getItem('rift.4.style')), null)
     await snap('results')
   }
   await page.reload()
   await page.waitForSelector('#start')
+  await page.waitForFunction(() => window.rideEvents?.length)
+  assert.deepEqual(await events(), ['rift'])
   if (arcade) assert.match(await page.locator('#record').innerText(), /best/i)
   else {
     assert.equal(submissions, 0)
     assert.equal(await page.locator('#record').textContent(), '')
   }
   if (arcade) await testBack(page, touch, click)
+  else {
+    await click('#start')
+    await click('#pause')
+    await click('#restart')
+    await click('#pause')
+    await back.evaluate((link) => link.addEventListener('click', (e) => e.preventDefault(), { once: true }))
+    await click('#back')
+    assert.deepEqual(await events(), ['rift', attempt, 'pause', attempt, 'pause', 'quit'])
+  }
   assert.deepEqual(errors, [])
   await page.close()
 }

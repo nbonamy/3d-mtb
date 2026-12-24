@@ -22,6 +22,16 @@ let b = rider(),
   splitUntil = 0
 const map = minimap($('#map'))
 const arcade = records(saveBest)
+const analyticsUrl = '/api/analytics.js'
+const tracking = import(/* @vite-ignore */ analyticsUrl)
+  .then(({ analytics }) => analytics('rift'))
+  .catch(() => null)
+
+// Queue transitions during a slow import without delaying the ride.
+function track(event, ...args) {
+  tracking.then((client) => client?.[event](...args)).catch(() => {})
+}
+
 let tape
 for (const s of splits.slice(0, -1)) {
   const mark = document.createElement('i')
@@ -74,7 +84,9 @@ function begin(restart = false) {
     scene.reset()
     tone(740)
     tone(1100, 0.065, 0.24, 0.1)
-  }
+    // The shared client closes any unfinished attempt on restart.
+    track('start', { mode: 'trail', multiplayer: false })
+  } else track('resume')
   mode('ride')
 }
 
@@ -82,6 +94,7 @@ function pause() {
   if (state === 'pause') begin()
   else if (state === 'ride') {
     mode('pause')
+    track('pause')
     $('h1').textContent = 'PAUSED'
     $('#start span').textContent = 'Resume'
   }
@@ -105,6 +118,7 @@ function saveBest(name) {
 
 function finishRun() {
   mode('finish')
+  track('finish')
   const time = !best.length || b.time < best.at(-1)
   const style = b.style > styleBest
   $('#score').textContent = 'Style  ' + b.style + (styleBest ? '　/　Best  ' + styleBest : '')
@@ -124,6 +138,9 @@ function finishRun() {
 $('#start').onclick = () => begin()
 $('#pause').onclick = pause
 $('#restart').onclick = () => begin(true)
+$('#back').onclick = (event) => {
+  if (state === 'pause' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) track('quit')
+}
 $('#sound').onclick = () => {
   silent = body.classList.toggle('silent')
   $('#sound').setAttribute('aria-label', silent ? 'Unmute (M)' : 'Mute (M)')
