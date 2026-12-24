@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { rider, step, dt } from '../src/ride.js'
 import { controls, rideLine } from './line.js'
-import { finish, splits, ground, fork, center, tangent } from '../src/course.js'
+import { finish, splits, ground, fork, center, tangent, width } from '../src/course.js'
 
 function run(b, seconds, controls = {}) {
   for (let i = 0; i < seconds / dt && !b.done; i++) step(b, controls)
@@ -28,7 +28,7 @@ test('a manually steered run takes flight, lands and times all sectors in order'
     step(b, input)
     maxAir = Math.max(maxAir, b.air)
     impact = Math.max(impact, b.impact)
-    assert.equal(b.blocked, 0)
+    assert.equal(b.scrape, 0)
     assert.ok(Number.isFinite(b.y))
   }
   assert.ok(maxAir > 24 && impact > 1)
@@ -53,13 +53,62 @@ test('releasing the bars holds the new heading through a bend', () => {
   assert.ok(Math.abs(center(b.s) + b.x - center(s) - x - (b.s - s) * Math.tan(heading)) < 0.001)
 })
 
-test('rough shoulder scrubs speed and steering back recovers', () => {
-  const b = run(rider(), 6)
-  assert.ok(b.rough > 0.5 && b.speed === 0)
-  run(b, 0.9, { turn: 1 })
-  run(b, 2, { pedal: true })
-  assert.equal(b.blocked, 0)
-  assert.ok(b.speed > 5 && b.rough < 0.5)
+test('a brush hit keeps rolling and an immediate correction saves speed', () => {
+  const b = rider()
+  while (!b.scrape && b.time < 5) step(b, { pedal: true })
+  assert.equal(b.scrape, -1)
+  const { speed, s } = b
+  assert.ok(speed > 7 && s > 20 && s < 30)
+  const late = run({ ...b }, 0.7, { pedal: true })
+  const early = run({ ...b }, 0.7, { turn: 1, pedal: true })
+  assert.ok(late.s > s + 2 && late.speed > 2 && late.speed < speed)
+  assert.ok(early.speed > late.speed && early.x > late.x)
+  run(early, 0.6, { pedal: true })
+  assert.equal(early.scrape, 0)
+  assert.ok(early.speed > 5 && early.rough < 0.5)
+})
+
+test('either tree line nudges the rider clear over several frames and allows steering out', () => {
+  for (const side of [-1, 1]) {
+    const s = 253
+    const x = side * (width(s) + 1.23)
+    const b = { ...rollingEntry(s, 17), x, y: ground(s, x) }
+    b.heading += side * 0.6
+    for (let i = 0; i < 0.3 / dt; i++) {
+      const last = { ...b }
+      step(b, {})
+      assert.ok(b.s > last.s && b.s - last.s < 0.16)
+      assert.ok(Math.abs(b.x - last.x) < 0.08 && Math.abs(b.y - last.y) < 0.15)
+    }
+    assert.equal(b.scrape, side)
+    assert.ok((x - b.x) * side > 0.3)
+    run(b, 1, { turn: -side, pedal: true })
+    assert.equal(b.scrape, 0)
+    assert.ok(Math.abs(b.x) < width(b.s) && b.speed > 3)
+  }
+})
+
+test('both wall lips shed height continuously without a stop or a remount', () => {
+  for (const [s, side] of [[48, 1], [572, -1]]) {
+    for (const speed of [4, 14]) {
+      const x = side * 3.79
+      const b = { ...rollingEntry(s, speed), x, y: ground(s, x), bank: side * 1.2 }
+      b.heading += side * 0.45
+      let touched = false
+      for (let i = 0; i < 1.3 / dt; i++) {
+        const last = { ...b }
+        step(b, {})
+        touched ||= b.scrape === side
+        assert.ok(b.s > last.s && b.s - last.s < 0.21)
+        assert.ok(Math.abs(b.x - last.x) < 0.2 && Math.abs(b.y - last.y) < 0.25)
+        assert.ok(Math.abs(b.heading - last.heading) < 0.04)
+        assert.ok(b.speed > speed * 0.5)
+      }
+      assert.ok(touched && side * b.x < 3)
+      assert.equal(b.misses, 0)
+      assert.equal(b.recovery, 0)
+    }
+  }
 })
 
 test('taking the bypass avoids the raised island', () => {
@@ -100,19 +149,17 @@ test('braking before tight turns beats steering with the pedal held down', () =>
   assert.ok(careful.time < fast.time)
 })
 
-test('coasting or pedalling straight runs wide at the first corner and stays there', () => {
+test('brush cannot steer the rider through a corner, even with the pedal held', () => {
   for (const pedal of [false, true]) {
-    const b = run(rider(), 10, { pedal })
-    assert.equal(b.heading, 0)
-    assert.equal(b.blocked, -1)
-    assert.ok(b.s > 12 && b.s < 34)
-    const stop = b.s
-    run(b, 60, { pedal })
-    assert.equal(b.s, stop)
-    assert.equal(b.speed, 0)
-    assert.equal(b.times.length, 0)
-    run(b, 0.6, { turn: 1 })
-    assert.ok(b.heading > 0 && b.s > stop)
+    const b = run(rider(), 7, { pedal })
+    assert.equal(b.scrape, -1)
+    assert.ok(b.s < 42 && b.x < -2)
+    assert.ok(b.heading < Math.atan(tangent(b.s)))
+    run(b, 50, { pedal })
+    assert.ok(b.s < 42 && b.times.length === 0)
+    const before = b.s
+    run(b, 0.65, { turn: 1 })
+    assert.ok(b.heading > Math.atan(tangent(b.s)) && b.s > before)
   }
 })
 
@@ -130,15 +177,18 @@ test('a short drift saves a fast entry into the first tight switchback', () => {
     run(b, 0.2, { turn: -1 })
     return run(b, 0.15)
   }
-  assert.equal(corner(false).blocked, 1)
+  assert.equal(corner(false).scrape, 1)
   const exit = corner(true)
   assert.ok(exit.s > 371 && Math.abs(exit.x) < 1)
-  assert.ok(exit.speed > 15 && !exit.blocked)
+  assert.ok(exit.speed > 15 && !exit.scrape)
 })
 
 test('a drift turns tighter on either side, sheds speed and releases cleanly', () => {
   for (const turn of [-1, 1]) {
+    // Leave room to coast after releasing the slide without striking the brush.
     const entry = rollingEntry(970, 16)
+    entry.x = -turn * 0.6
+    entry.y = ground(entry.s, entry.x)
     const normal = run({ ...entry }, 0.4, { turn })
     const drift = run({ ...entry }, 0.4, { turn, drift: true })
     assert.ok(drift.heading * turn > normal.heading * turn * 1.5)
@@ -146,10 +196,11 @@ test('a drift turns tighter on either side, sheds speed and releases cleanly', (
     assert.ok(drift.slide * turn > 0.8)
     assert.ok(drift.speed < normal.speed - 1 && drift.speed > normal.speed - 4)
     run(drift, 0.35)
-    assert.equal(drift.blocked, 0)
+    assert.equal(drift.scrape, 0)
     assert.equal(drift.slide, 0)
     const exit = drift.heading
     run(drift, 0.1, { drift: true })
+    assert.equal(drift.scrape, 0)
     assert.equal(drift.heading, exit)
   }
 })

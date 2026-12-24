@@ -104,7 +104,7 @@ export async function testArcade(page, touch, click, snap, stats) {
   assert.match(await page.locator('#ghostGap').innerText(), new RegExp(name))
   for (let i = 0; i < 12; i++) await tick()
   assert.match(await page.locator('#stunt').innerText(), /steer back/i)
-  assert.equal(await page.locator('#kmh').innerText(), '0')
+  assert.ok(Number(await page.locator('#kmh').innerText()) > 0)
   await click('#pause')
   await click('#records')
   await click('#removeGhost')

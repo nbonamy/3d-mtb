@@ -21,6 +21,13 @@ async function run(touch) {
     deviceScaleFactor: touch ? 2 : 1,
   })
   const errors = []
+  const arcade = process.env.ARCADE_TEST === '1'
+  if (!arcade && new URL(url).hostname === '127.0.0.1') {
+    // Standalone previews have no records service to prefill the finish dialog.
+    await page.route('**/api/client.js', (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: 'export const arcade = () => ({ name: "" })' }),
+    )
+  }
   // Keep automated rides out of analytics, including release checks against the live game.
   const moduleReady = Promise.withResolvers()
   await page.route('**/api/analytics', (route) => route.abort())
@@ -167,17 +174,21 @@ async function run(touch) {
         (parseFloat(document.querySelector('#track').style.getPropertyValue('--dist')) / 100) * length,
       finish,
     )
-  const stopped = await station()
-  assert.ok(stopped > 12 && stopped < 34)
+  const contact = await station()
+  const entrySpeed = await speed()
+  assert.ok(contact > 12 && contact < 34)
   await snap('brush')
   await page.waitForTimeout(500)
-  assert.equal(await speed(), 0)
-  assert.equal(await station(), stopped)
+  const rolling = await speed()
+  assert.ok(rolling > 0 && rolling < entrySpeed)
+  assert.ok((await station()) > contact + 1)
   if (!touch) await release('Up')
   await hold('Right')
-  await page.waitForFunction(() => Number(document.querySelector('#kmh').innerText) > 2)
+  await page.waitForFunction(() => !/steer back/i.test(document.querySelector('#stunt').innerText), null, {
+    timeout: 2500,
+  })
   await release('Right')
-  assert.ok((await station()) > stopped)
+  assert.ok((await speed()) > 0 && (await station()) > contact + 2)
   await page.waitForSelector('#map')
   const size = await page.evaluate(() => {
     const c = document.querySelector('canvas')
@@ -270,10 +281,9 @@ async function run(touch) {
       p95ms: times[Math.floor(0.95 * times.length)],
     }
   })
-  console.log(prefix, { stopped, missed, size, ...stats, time: expected.time, style: expected.style })
+  console.log(prefix, { contact, entrySpeed, rolling, missed, size, ...stats, time: expected.time, style: expected.style })
   assert.equal(await page.locator('#results span').count(), 3)
   assert.equal(submissions, 0)
-  const arcade = process.env.ARCADE_TEST === '1'
   if (arcade) {
     await testArcade(page, touch, click, snap, expected)
     assert.deepEqual(await events(), [...completed, attempt, 'pause'])

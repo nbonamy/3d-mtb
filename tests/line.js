@@ -8,7 +8,7 @@ export function controls(
   { side = -1, brake = true, wallLine = 3.1, tricks = true, rocks = true, drift = false } = {},
 ) {
   const { s, speed, heading, x } = b
-  if (b.blocked) return { turn: -b.blocked }
+  if (b.scrape) return { turn: -b.scrape }
   if (b.flight) return { turn: tricks && s > 210 && s < 216 ? 1 : 0, brake: tricks && s > 996 && s < 1028 }
   const wall = walls.find((w) => s > w.start - 14 && s < w.end)
   const gap = gaps.find((g) => s > g.lip - 20 && s < g.lip)

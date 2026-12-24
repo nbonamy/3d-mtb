@@ -277,14 +277,18 @@ function stuntHud() {
     else if (gap === gaps[1]) caption = 'In air  ·  Brake for tabletop'
   }
   const label = $('#stunt')
-  const text = b.blocked ? (b.blocked > 0 ? '←  Steer back' : 'Steer back  →') : splitUntil ? '' : caption
+  let text = splitUntil ? '' : caption
+  if (b.scrape) {
+    if (b.scrape * b.bank > 0.45) text = 'Too high'
+    else text = b.scrape > 0 ? '←  Steer back' : 'Steer back  →'
+  }
   if (label.textContent !== text) label.textContent = text
-  label.classList.toggle('earned', !b.blocked && b.time < b.moveUntil && b.points > 0)
+  label.classList.toggle('earned', !b.scrape && b.time < b.moveUntil && b.points > 0)
 }
 function update(seconds) {
   const input = controls()
   const style = b.style
-  const blocked = b.blocked
+  const scrape = b.scrape
   const misses = b.misses
   const split = b.times.length
   carry += seconds
@@ -295,7 +299,7 @@ function update(seconds) {
     carry -= dt
     impact = Math.max(impact, b.impact)
   }
-  if (b.blocked && !blocked) {
+  if (b.scrape && !scrape) {
     tone(86, 0.23, 0.26)
     $('#split').textContent = ''
     splitUntil = 0

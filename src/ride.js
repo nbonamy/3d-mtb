@@ -41,7 +41,7 @@ export function rider() {
     done: false,
     misses: 0,
     recovery: 0,
-    blocked: 0,
+    scrape: 0,
     bank: 0,
     wallDistance: 0,
     flight: 0,
@@ -103,23 +103,13 @@ export function step(b, { turn = 0, brake = false, pedal = false, drift = false 
   // Centre the bars on release, leaving the rider pointing where they aimed.
   b.steer += ((b.flight ? 0 : turn) - b.steer) * dt * (turn ? 10 : 24)
   if (Math.abs(b.steer) < 0.001) b.steer = 0
-  if (b.blocked) {
-    // At the brush line the rider can pivot in place to rejoin the trail.
-    b.lean *= 1 - dt * 8
-    if (turn * b.blocked < 0) {
-      b.heading = clamp(heading + turn * dt * 1.65, -1.22, 1.22)
-      // Allow for a narrowing trail, particularly when the fork rejoins.
-      const edgeAngle = Math.atan(tangent(s) + b.blocked * (shoulder(s + 1) - shoulder(s)))
-      if ((b.heading - edgeAngle) * b.blocked < -0.16) b.blocked = 0
-    }
-    return
-  }
   if (!b.flight) {
     b.trick *= 1 - 12 * dt
     if (Math.abs(b.trick) < 0.01) b.figure = ''
   }
   const wall = wallAt(s)
   const onWall = wall && x * wall.side >= 1
+  const high = onWall && b.scrape === wall.side
   const tilt = onWall ? wallCurve(wall, s) * (Math.abs(x) - 1) * 0.98 : 0
   const load = clamp((v - 4) / 8)
   const bank = onWall ? wall.side * Math.atan(tilt) : 0
@@ -152,33 +142,59 @@ export function step(b, { turn = 0, brake = false, pedal = false, drift = false 
     24,
   )
 
-  // Terrain limits how tightly the tires can turn. Only steering input creates yaw.
+  // Terrain limits how tightly the tires can turn.
   const support = clamp(-x * curve * 12)
   // Leaning into the berm loads the tires before the apex.
   const carve = clamp(b.steer * curve * 38) * smooth((Math.abs(curve) - 0.036) / 0.042)
   const grip = (10.2 + support * 6 + carve * 8 + traction * 13) * (1 - 0.32 * b.rough) * (brake ? 0.87 : 1)
   const rate = Math.min(1.55, grip / Math.max(5, v)) * clamp(v / 3)
-  const yaw = airborne ? 0 : b.steer * (rate + 0.95 * skid)
+  let yaw = airborne ? 0 : b.steer * (rate + 0.95 * skid)
+  if (b.scrape) {
+    // At the lip, let gravity roll the bike back down the boards. In brush,
+    // deflect only steep impacts and leave the turn back onto dirt to the rider.
+    const side = b.scrape
+    const incidence = (heading - road) * side
+    const exitAngle = high ? -0.42 - 0.22 * (1 - load) : 0.18
+    const deflect = clamp((incidence - exitAngle) * 6, 0, 2.4)
+    const steerAway = Math.max(0, -side * b.steer) * 1.65
+    yaw = -side * Math.max(deflect, steerAway)
+
+    if (high) b.speed *= 1 - dt * 0.42
+    else {
+      // Brush takes most of the sting out of a fast impact. Rolling into it
+      // without turning away eventually spends the remaining momentum.
+      b.speed -= dt * 0.6 * b.speed * Math.max(0, b.speed - 3)
+      if (incidence > 0 && side * turn >= 0) b.speed = Math.min(b.speed, v * (1 - dt * 0.85))
+    }
+  }
   b.heading = clamp(heading + yaw * dt, -1.22, 1.22)
   b.lean += (Math.atan((yaw * v) / 13) * 0.75 - b.lean) * dt * 5
   const next = Math.min(finish, s + dt * b.speed * Math.cos(b.heading))
   // Project lateral travel onto the bank. Ascending costs speed, descending returns it.
-  const dx = (center(s) - center(next) + dt * b.speed * Math.sin(b.heading)) / Math.hypot(1, tilt)
-  b.x += dx
+  b.x += (center(s) - center(next) + dt * b.speed * Math.sin(b.heading)) / Math.hypot(1, tilt)
+  const verge = shoulder(next)
+  const limit = wall && b.x * wall.side > 1 ? verge + (3.8 - verge) * wallCurve(wall, next) : verge
+  const crossing = gap && next > gap.lip
+  if (crossing || Math.abs(b.x) < limit - (onWall ? 0.65 : 1.1)) b.scrape = 0
+  else if (Math.abs(b.x) > limit) b.scrape = Math.sign(b.x)
+  if (b.scrape) {
+    // Brush pushes the bike a little way clear of the trunks as it rolls.
+    // Keep the rebound shorter than the clearance needed to end a scrape.
+    const recoil = onWall ? 0 : clamp(limit - Math.abs(x) + 0.32 * b.speed * dt, 0, 0.45)
+    b.x = b.scrape * Math.min(Math.abs(b.x), limit - recoil)
+  }
+  const dx = b.x - x
   if (onWall && !airborne) {
     b.speed = Math.sqrt(Math.max(Math.min(b.speed, 2) ** 2, b.speed ** 2 - 2 * 9.81 * dx * tilt * wall.side))
-    if (tilt > 1 && load > 0.45) {
+    if (tilt > 1 && load > 0.45 && !b.scrape) {
       const meters = b.wallDistance
       b.wallDistance += next - s
       if (Math.floor(meters / 5) < Math.floor(b.wallDistance / 5)) award(b, 'wall ride', 50)
     }
   }
-  const verge = shoulder(next)
-  const limit = wall && b.x * wall.side > 1 ? verge + (3.8 - verge) * wallCurve(wall, s) : verge
   b.s = next
 
   // Ballistic wheel path over crests. Damp the sprung mass separately.
-  const crossing = gap && next > gap.lip
   const landing = gap && gap.lip + gap.length
   // Slide along the side if the wheel is already below the planks.
   if (gap && !crossing && !onDeck && Math.abs(b.x) <= deckHalfWidth && b.y < deckHeight(gap, s) - 0.04) {
@@ -212,13 +228,6 @@ export function step(b, { turn = 0, brake = false, pedal = false, drift = false 
     b.y = floor
   }
   b.air = Math.max(0, b.y - floor)
-  if (Math.abs(b.x) > limit && !crossing) {
-    b.blocked = Math.sign(b.x)
-    b.x = b.blocked * limit
-    b.y = ground(next, b.x)
-    b.speed = b.vy = b.air = b.spring = b.compression = b.steer = b.slide = 0
-    if (b.flight) land(b, true)
-  }
   b.spring += dt * (-230 * b.compression - 21 * b.spring - 9.81 * 0.44 + (brake ? 7 : 0))
   b.compression = clamp(b.compression + dt * b.spring, -0.065, 0.14)
   if (next >= splits[b.times.length]) b.times.push(b.time)

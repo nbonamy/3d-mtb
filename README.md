@@ -2,13 +2,13 @@
 
 Ride Copper Ridge, a 1.22 km downhill time trial with 266 m of descent. Choose a line through the rock gardens and forks, then pedal into the four timber jumps. The last one clears a 50 m gorge. A missed jump costs you a remount while the clock keeps running.
 
-Steer through each bend. Release to straighten the bars and keep your heading. If you hit the brush, hold the indicated direction to turn back onto the trail. The clock keeps running.
+Steer through each bend. Release to straighten the bars and keep your heading. Brushing the trees knocks you back from the trunks and costs speed. Steer back quickly to carry momentum onto the trail.
 
 For tight turns, briefly hold Shift while steering at speed on dirt. The rear wheel slides out and scrubs speed. Release Shift as you line up the exit.
 
 Pause to change **3D resolution**. Auto adjusts detail as you ride. Choose 100%, 85%, 70% or 50% to lock it. The timer, map and controls stay sharp at every setting.
 
-The minimap shows the trail ahead. Turquoise lines mark the two wall rides. Steer onto the boards at speed, turn through the bend and aim back at the dirt on the exit. Orange chevrons mark jumps.
+The minimap shows the trail ahead. Turquoise lines mark the two wall rides. Steer onto the boards at speed, turn through the bend and aim back at the dirt on the exit. Ride too high and you’ll slide down the boards. Orange chevrons mark jumps.
 
 Throw a trick after leaving a wooden ramp and release before landing. A sideways landing scrubs speed. Wall rides and clean tricks earn style points.
 
