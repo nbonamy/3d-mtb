@@ -270,17 +270,22 @@ async function run(touch) {
   await snap('finish')
   const stats = await page.evaluate(() => {
     const c = document.querySelector('canvas'),
-      gl = c.getContext('webgl2')
+      gl = c.getContext('webgl2'),
+      info = gl?.getExtension('WEBGL_debug_renderer_info')
     const times = window.samples
       .slice(1)
       .map((t, i) => t - samples[i])
       .sort((a, b) => a - b)
     return {
-      gpu: gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),
+      backend: gl ? 'webgl2' : c.getContext('webgpu') ? 'webgpu' : null,
+      gpu: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : undefined,
       openingFps: (1000 * times.length) / (samples.at(-1) - samples[0]),
       p95ms: times[Math.floor(0.95 * times.length)],
     }
   })
+  const native = !touch && !new URL(url).searchParams.has('webgl2') &&
+    await page.evaluate(async () => !!(await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })))
+  assert.equal(stats.backend, native ? 'webgpu' : 'webgl2')
   console.log(prefix, { contact, entrySpeed, rolling, missed, size, ...stats, time: expected.time, style: expected.style })
   assert.equal(await page.locator('#results span').count(), 3)
   assert.equal(submissions, 0)

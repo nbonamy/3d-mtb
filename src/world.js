@@ -81,7 +81,6 @@ function strip(start, cast) {
     110,
   ]
   for (let s = start; s <= end; s += 0.5) {
-    const row = position.length / 3
     const ravine = gaps.find((g) => s > g.lip && s < g.lip + g.length)
     for (const x of xs) {
       const cross = trailFloor(s, x - 0.25) - trailFloor(s, x + 0.25)
@@ -97,11 +96,25 @@ function strip(start, cast) {
         Math.abs(x) - fork(s),
       )
     }
-    if (s > start)
-      for (let i = row; i < row + xs.length - 1; i++) {
-        const j = i - xs.length
-        indices.push(j, j + 1, i, i, j + 1, i + 1)
+  }
+  for (let s = start + 0.5; s <= end; s += 0.5) {
+    const row = (s - start) * 2 * xs.length
+    let previous = row - xs.length
+    // Duplicate the boundary for the first dirt triangles. Leave the regular
+    // grid intact for height sampling and give each face one material ID.
+    const material = pigment[row * 4 + 3]
+    if (material !== pigment[previous * 4 + 3]) {
+      const seam = position.length / 3
+      for (let j = previous; j < row; j++) {
+        vertex(position.slice(j * 3, j * 3 + 3), normal.slice(j * 3, j * 3 + 3),
+          pigment.slice(j * 4, j * 4 + 3), material, uv[j * 2], uv[j * 2 + 1])
       }
+      previous = seam
+    }
+    for (let x = 0; x < xs.length - 1; x++) {
+      const i = row + x, j = previous + x
+      indices.push(j, j + 1, i, i, j + 1, i + 1)
+    }
   }
 
   // Sample the rendered triangle, including the coarse grid along the hillside.

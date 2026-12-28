@@ -10,7 +10,7 @@
     "engine:local": "npm install --no-save @nbonamy/3d@file:../3d"
   },
   "dependencies": {
-    "@nbonamy/3d": "git+https://github.com/nbonamy/3d.git#9261aec44d8194b4f29482dd68aae277bccafb4b",
+    "@nbonamy/3d": "git+https://github.com/nbonamy/3d.git#61253369e44eceece749866843704f3fc2696406",
     "three": "0.187.0"
   },
   "devDependencies": {

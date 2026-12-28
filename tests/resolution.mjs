@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { chromium, webkit } from 'playwright'
 
-const url = process.env.GAME_URL || 'http://127.0.0.1:5199/'
+// These viewport probes instrument WebGL draw calls.
+const url = new URL(process.env.GAME_URL || 'http://127.0.0.1:5199/')
+url.searchParams.set('webgl2', '')
 const args = process.platform === 'darwin' ? ['--enable-gpu', '--use-angle=metal'] : ['--enable-gpu']
 const browser = process.env.BROWSER === 'webkit' ? await webkit.launch() : await chromium.launch({ args })
 
@@ -80,7 +82,7 @@ async function check(touch) {
     return frame.draws
   }
 
-  await page.goto(url)
+  await page.goto(url.href)
   await page.waitForSelector('[data-state=gate] #start')
   await start()
   const originalHud = await hud()

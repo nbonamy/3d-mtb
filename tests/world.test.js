@@ -11,6 +11,15 @@ test('course geometry stays finite and the moving draw range covers each station
     assert.equal(attribute.count, position.count, name)
     assert.ok(attribute.array.every(Number.isFinite), name)
   }
+  // Flat attributes can come from different corners of a triangle on
+  // WebGPU and WebGL2. Each plank must stop at the same dirt seam.
+  for (let k = 0; k < drawRange.count; k += 3) {
+    const [a, b, c] = index.array.subarray(k, k + 3)
+    const material = pigment.getW(c)
+    if (material !== 11 && material !== 15) continue
+    assert.equal(pigment.getW(a), material)
+    assert.equal(pigment.getW(b), material)
+  }
   for (const wall of walls) {
     const s = (wall.start + wall.end) / 2
     model.show(s)

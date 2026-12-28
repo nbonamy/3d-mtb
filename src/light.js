@@ -199,7 +199,8 @@ bool shadeSurface(float id,vec3 p,vec3 n,vec3 eye,vec3 tint,vec2 uv,out vec3 rgb
     beams+=lightAt(start+ray*((float(j)+.5)/float(samples)));
   }
   float light=beams/float(samples);
-  rgb+=vec3(1.,.81,.49)*((.05+.57*scatter)*light+.048*scatter)*smoothstep(.0,22.,dist);
+  float glow=(.024+.31*scatter)*light+.006*scatter;
+  rgb+=vec3(1.,.81,.49)*(glow/(1.0+10.0*glow))*smoothstep(.0,22.,dist);
   return true;
 }`,
     },

@@ -29,6 +29,8 @@ npm run dev
 
 Open [the start gate](http://127.0.0.1:5199/). For shared engine development, see [AGENTS.md](AGENTS.md).
 
+On supported desktops, RIFT uses WebGPU by default. WebGL 2 takes over if the device is unavailable or lost. Open [the WebGL 2 start gate](http://127.0.0.1:5199/?webgl2) to force WebGL 2. Touch mode always uses the lightweight WebGL 2 renderer.
+
 | Action | Keyboard | Touch |
 | --- | --- | --- |
 | Drop in | Enter or ↑ | Drop in |
@@ -45,6 +47,8 @@ Open [the start gate](http://127.0.0.1:5199/). For shared engine development, se
 ## Checks
 
 Run `npm test` for physics and camera tests and `node tests/finish.mjs` for record entry. Run `npm run build` and `npm run preview`, then `node tests/play.mjs` in another terminal with Playwright Chromium installed. The browser check rides the course on desktop and in touch emulation, reports frame timings and saves screenshots in `.check/screens`.
+
+On a WebGPU desktop, run `node tests/renderers.mjs` against the preview to check fallback at startup and during a ride. Use `GAME_URL='http://127.0.0.1:4299/?webgl2' node tests/play.mjs` to ride the full course with WebGL 2.
 
 The local Vite servers proxy arcade requests to the shared server at `http://127.0.0.1:8787`. With that server running, use `ARCADE_TEST=1 node tests/play.mjs` to test local submissions, retry, ghost playback and game selection. Ordinary play checks never submit scores.
 

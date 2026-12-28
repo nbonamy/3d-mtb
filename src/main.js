@@ -211,17 +211,24 @@ function controls() {
 
 async function boot() {
   await document.fonts.load('italic 800 106px Ridge')
+  const native = !touch && navigator.gpu && !new URLSearchParams(location.search).has('webgl2')
   const engine = createEngine($('body > canvas'), {
+    backend: native ? 'webgpu' : 'webgl2',
     mode: touch ? 'basic' : 'auto',
     resolutionKey: 'rift.resolution',
   })
-  const { cast, shader, cutout } = await sunlight()
+  const [{ cast, shader, cutout }, surface] = await Promise.all([
+    sunlight(),
+    native ? import('./light.wgsl.js').catch(() => undefined) : undefined,
+  ])
+  if (surface) shader.wgsl = surface.wgsl
   scene = await engine.load({
     build: () => buildWorld(cast),
     lighting: { sun: [0.55, 0.55, -1], shadowRadius: 32, exposure: 1.04 },
     aperture: 0,
     textures: { sky: 'valley.webp', cutout },
     sky,
+    skyWGSL: surface?.skyWGSL,
     rendering: {
       basicSky: true,
       materials: { shader, types: { cutout: 10 } },
